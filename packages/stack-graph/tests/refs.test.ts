@@ -203,13 +203,13 @@ describe('resolve', () => {
     expect(result.ids).toEqual(['shared-one', 'shared-two']);
     expect(result.problems).toEqual([
       expect.objectContaining({
-        severity: 'warn',
+        severity: 'error',
         message: 'Reference "Shared" is ambiguous (2 matches)'
       })
     ]);
   });
 
-  it('warns once for an alias to an ambiguous target', () => {
+  it('errors once for an alias to an ambiguous target', () => {
     const diagram = makeDiagram([sharedOne, sharedTwo]);
     const aliases = new Map<string, string>([['AMBIG', 'Shared']]);
 
@@ -219,10 +219,20 @@ describe('resolve', () => {
     expect(result.problems).toHaveLength(1);
     expect(result.problems[0]).toEqual(
       expect.objectContaining({
-        severity: 'warn',
+        severity: 'error',
         message: 'Reference "Shared" is ambiguous (2 matches)'
       })
     );
+  });
+
+  it('resolves an alias used as the first segment of a slash chain', () => {
+    const diagram = makeDiagram([sourceA]);
+    const aliases = new Map<string, string>([['ALIAS', 'A']]);
+
+    const result = resolve('ALIAS/B/C', { diagram, aliases });
+
+    expect(result.ids).toEqual(['C']);
+    expect(result.problems).toEqual([]);
   });
 
   it('resolves alias chains', () => {

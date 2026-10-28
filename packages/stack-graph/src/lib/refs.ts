@@ -11,6 +11,10 @@ function warn(message: string): Problem {
   return { severity: 'warn', message };
 }
 
+function error(message: string): Problem {
+  return { severity: 'error', message };
+}
+
 function dedupeNodes(nodes: ResourceNode[]): ResourceNode[] {
   const seen = new Set<string>();
   const deduped: ResourceNode[] = [];
@@ -73,19 +77,24 @@ function resolveBare(ref: string, roots: ResourceNode[]): ResolveResult {
   if (nodes.length === 0) {
     problems.push(warn(`Reference "${ref}" could not be resolved`));
   } else if (nodes.length > 1) {
-    problems.push(warn(`Reference "${ref}" is ambiguous (${nodes.length} matches)`));
+    problems.push(error(`Reference "${ref}" is ambiguous (${nodes.length} matches)`));
   }
 
   return { nodes, problems };
 }
 
-function resolveChain(ref: string, roots: ResourceNode[]): ResolveResult {
+function resolveChain(
+  ref: string,
+  roots: ResourceNode[],
+  aliases: Map<string, string>,
+  aliasDepth: number
+): ResolveResult {
   const segments = ref.split('/').map((segment) => segment.trim()).filter(Boolean);
   if (segments.length === 0) {
     return { nodes: [], problems: [] };
   }
 
-  const firstSegment = resolveBare(segments[0], roots);
+  const firstSegment = resolveExpression(segments[0], roots, aliases, aliasDepth);
   const problems = [...firstSegment.problems];
   let current = firstSegment.nodes;
 
@@ -181,7 +190,7 @@ function resolveExpression(
   }
 
   if (trimmed.includes('/')) {
-    return resolveChain(trimmed, roots);
+    return resolveChain(trimmed, roots, aliases, aliasDepth);
   }
 
   return resolveBare(trimmed, roots);
