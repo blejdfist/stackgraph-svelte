@@ -1,4 +1,5 @@
 import type { Diagram, Perspective } from './model';
+import { walkAncestors } from './model';
 
 export function nodesInPerspective(perspective: Perspective, diagram: Diagram): Set<string> {
   const nodes = new Set<string>();
@@ -16,11 +17,8 @@ export function nodesInPerspective(perspective: Perspective, diagram: Diagram): 
 
   const ancestorSeen = new Set<string>();
   for (const nodeId of [...nodes]) {
-    let parentId = diagram.byId.get(nodeId)?.parentId;
-    while (parentId && !ancestorSeen.has(parentId)) {
-      ancestorSeen.add(parentId);
-      nodes.add(parentId);
-      parentId = diagram.byId.get(parentId)?.parentId;
+    for (const ancestor of walkAncestors(diagram, nodeId, ancestorSeen)) {
+      nodes.add(ancestor.id);
     }
   }
 
@@ -110,11 +108,8 @@ export function reachable(
 
   const ancestorSeen = new Set<string>();
   for (const nodeId of [...visible]) {
-    let parentId = diagram.byId.get(nodeId)?.parentId;
-    while (parentId && !ancestorSeen.has(parentId)) {
-      ancestorSeen.add(parentId);
-      visible.add(parentId);
-      parentId = diagram.byId.get(parentId)?.parentId;
+    for (const ancestor of walkAncestors(diagram, nodeId, ancestorSeen)) {
+      visible.add(ancestor.id);
     }
   }
 

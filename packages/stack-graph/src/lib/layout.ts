@@ -1,6 +1,7 @@
 import ELK, { type ElkExtendedEdge, type ElkNode as ElkGraphNode } from 'elkjs/lib/elk-api.js';
 import workerUrl from 'elkjs/lib/elk-worker.min.js?url';
 import type { Diagram, Orientation, Relation, ResourceNode } from './model';
+import { walkAncestors } from './model';
 
 export type ElkNode = ElkGraphNode;
 
@@ -211,13 +212,8 @@ function graphNode(resource: ResourceNode, visibleIds: Set<string>): ElkNode | u
 // A grid is a single box to ELK, so an endpoint inside one is attached to the outermost
 // grid around it instead.
 function layoutEndpoint(diagram: Diagram, id: string): string {
-  let endpoint = id;
-  for (let node = diagram.byId.get(id); node; node = node.parentId ? diagram.byId.get(node.parentId) : undefined) {
-    if (node.layout === 'grid' && node.id !== id) {
-      endpoint = node.id;
-    }
-  }
-  return endpoint;
+  const gridAncestors = walkAncestors(diagram, id).filter((node) => node.layout === 'grid');
+  return gridAncestors.length > 0 ? gridAncestors[gridAncestors.length - 1].id : id;
 }
 
 function relationEdges(

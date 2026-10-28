@@ -11,6 +11,7 @@ import type {
   ResourceNode,
   ResourceStyle
 } from './model';
+import { buildDiagram } from './model';
 import { resolve } from './refs';
 
 const RESOURCE_DEFAULTS = {
@@ -171,7 +172,6 @@ function parseResource(
     counts: Map<string, number>;
     usedIds: Set<string>;
     ancestors: Set<object>;
-    byId: Map<string, ResourceNode>;
     problems: Problem[];
   }
 ): ResourceNode | undefined {
@@ -186,7 +186,7 @@ function parseResource(
   if (context.ancestors.size >= MAX_RESOURCE_DEPTH) {
     throw new Error(`Resource nesting exceeds maximum depth ${MAX_RESOURCE_DEPTH}`);
   }
-  if (context.byId.size >= MAX_RESOURCES) {
+  if (context.usedIds.size >= MAX_RESOURCES) {
     throw new Error(`Resource expansion exceeds ${MAX_RESOURCES} nodes`);
   }
 
@@ -250,7 +250,6 @@ function parseResource(
     children
   };
 
-  context.byId.set(id, node);
   context.ancestors.add(input);
 
   if (Array.isArray(input.children)) {
@@ -261,7 +260,6 @@ function parseResource(
         counts: context.counts,
         usedIds: context.usedIds,
         ancestors: context.ancestors,
-        byId: context.byId,
         problems: context.problems
       });
       if (childNode) {
@@ -587,11 +585,10 @@ function parseInput(yamlText: string): ParseResult {
   const problems: Problem[] = [];
   pushUnknownKeys(problems, Object.keys(root), ROOT_KEYS);
 
-  const diagram = emptyDiagram();
   const counts = new Map<string, number>();
   const usedIds = new Set<string>();
   const ancestors = new Set<object>();
-  diagram.description = toStringValue(root.description);
+  const resources: ResourceNode[] = [];
 
   if (Array.isArray(root.resources)) {
     for (const resource of root.resources) {
@@ -599,16 +596,17 @@ function parseInput(yamlText: string): ParseResult {
         counts,
         usedIds,
         ancestors,
-        byId: diagram.byId,
         problems
       });
       if (node) {
-        diagram.resources.push(node);
+        resources.push(node);
       }
     }
   } else if ('resources' in root && root.resources !== undefined) {
     problems.push(warn('resources must be an array'));
   }
+
+  const diagram = buildDiagram(resources, [], toStringValue(root.description));
 
   if (Array.isArray(root.perspectives)) {
     root.perspectives.forEach((perspective, index) => {

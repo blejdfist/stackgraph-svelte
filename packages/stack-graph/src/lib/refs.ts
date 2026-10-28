@@ -1,4 +1,5 @@
 import type { Diagram, Problem, ResourceNode } from './model';
+import { walkDescendants } from './model';
 
 export interface RefScope {
   diagram: Diagram;
@@ -30,23 +31,6 @@ function dedupeNodes(nodes: ResourceNode[]): ResourceNode[] {
   return deduped;
 }
 
-function collectDescendants(roots: ResourceNode[]): ResourceNode[] {
-  const collected: ResourceNode[] = [];
-
-  const visit = (node: ResourceNode): void => {
-    collected.push(node);
-    for (const child of node.children) {
-      visit(child);
-    }
-  };
-
-  for (const root of roots) {
-    visit(root);
-  }
-
-  return collected;
-}
-
 function matchesBySourceId(nodes: ResourceNode[], ref: string): ResourceNode[] {
   return nodes.filter((node) => node.sourceId === ref);
 }
@@ -71,7 +55,7 @@ type ResolveResult = {
 };
 
 function resolveBare(ref: string, roots: ResourceNode[]): ResolveResult {
-  const nodes = bareMatches(collectDescendants(roots), ref);
+  const nodes = bareMatches(walkDescendants(roots), ref);
   const problems: Problem[] = [];
 
   if (nodes.length === 0) {
