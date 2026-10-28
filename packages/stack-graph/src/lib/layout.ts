@@ -110,22 +110,40 @@ function gridLeafSize(resource: ResourceNode): Size {
 
 type Grid = { columns: number; cellWidth: number; rows: number[]; size: Size; childColumns: number };
 
+// Grid measurements only depend on (resource, columns) within one layout call, but graphNode
+// and placeGrids each walk every grid independently; this cache lets the second pass (and
+// repeated ancestor lookups within either pass) reuse the first pass's work instead of
+// re-measuring the same subtree.
+type GridCache = Map<string, Grid | undefined>;
+
 // Measure a grid: equal-width cells, rows as tall as their tallest member, and the column count whose
 // box comes closest to GRID_ASPECT unless the parent fixes it. Nested containers share the
 // column count their largest sibling would pick, so sibling boxes line up without gaps.
 // Containers inside a grid are gridded too, since edges inside a grid do not take part in the layout.
-function grid(resource: ResourceNode, leaf: Size, visibleIds: Set<string>, columns?: number): Grid | undefined {
+function grid(
+  resource: ResourceNode,
+  leaf: Size,
+  visibleIds: Set<string>,
+  cache: GridCache,
+  columns?: number
+): Grid | undefined {
+  const key = `${resource.id}:${columns ?? 'auto'}`;
+  if (cache.has(key)) {
+    return cache.get(key);
+  }
+
   const inner = members(resource, visibleIds);
   if (inner.length === 0) {
+    cache.set(key, undefined);
     return undefined;
   }
   const largest = inner.reduce<ResourceNode | undefined>((best, child) => {
     const count = members(child, visibleIds).length;
     return count > 0 && count > (best ? members(best, visibleIds).length : 0) ? child : best;
   }, undefined);
-  const childColumns = largest ? grid(largest, leaf, visibleIds)!.columns : 1;
+  const childColumns = largest ? grid(largest, leaf, visibleIds, cache)!.columns : 1;
   const sizes = inner.map((child) =>
-    grid(child, leaf, visibleIds, Math.min(childColumns, members(child, visibleIds).length))?.size ?? leaf
+    grid(child, leaf, visibleIds, cache, Math.min(childColumns, members(child, visibleIds).length))?.size ?? leaf
   );
   const cellWidth = Math.max(...sizes.map(({ width }) => width));
   const heights = sizes.map(({ height }) => height);
@@ -136,13 +154,22 @@ function grid(resource: ResourceNode, leaf: Size, visibleIds: Set<string>, colum
   const chosen = columns ?? Array.from({ length: inner.length }, (_, index) => index + 1)
     .reduce((best, count) => (score(count) < score(best) ? count : best));
   const rows = rowHeights(heights, chosen);
-  return { columns: chosen, cellWidth, rows, size: gridBox(chosen, cellWidth, rows), childColumns };
+  const result = { columns: chosen, cellWidth, rows, size: gridBox(chosen, cellWidth, rows), childColumns };
+  cache.set(key, result);
+  return result;
 }
 
 // Place the cells inside the grid's final box: containers grow to the cell so sibling boxes
 // line up, leaves keep the shared leaf size, and spare width is split evenly on both sides.
-function gridChildren(resource: ResourceNode, box: Size, leaf: Size, visibleIds: Set<string>, columns?: number): ElkNode[] {
-  const measured = grid(resource, leaf, visibleIds, columns);
+function gridChildren(
+  resource: ResourceNode,
+  box: Size,
+  leaf: Size,
+  visibleIds: Set<string>,
+  cache: GridCache,
+  columns?: number
+): ElkNode[] {
+  const measured = grid(resource, leaf, visibleIds, cache, columns);
   if (!measured) {
     return [];
   }
@@ -160,22 +187,22 @@ function gridChildren(resource: ResourceNode, box: Size, leaf: Size, visibleIds:
       x: left + (index % measured.columns) * (cellWidth + NODE_GAP) + (cellWidth - placed.width) / 2,
       y: tops[row],
       ...placed,
-      children: gridChildren(child, placed, leaf, visibleIds, Math.min(childColumns, count))
+      children: gridChildren(child, placed, leaf, visibleIds, cache, Math.min(childColumns, count))
     };
   });
 }
 
 // After ELK and stretching, fill every grid box with its cells.
-function placeGrids(graph: ElkNode, diagram: Diagram, visibleIds: Set<string>): ElkNode {
+function placeGrids(graph: ElkNode, diagram: Diagram, visibleIds: Set<string>, cache: GridCache): ElkNode {
   const resource = diagram.byId.get(graph.id);
   if (resource?.layout === 'grid') {
     const box = { width: finite(graph.width), height: finite(graph.height) };
-    return { ...graph, children: gridChildren(resource, box, gridLeafSize(resource), visibleIds) };
+    return { ...graph, children: gridChildren(resource, box, gridLeafSize(resource), visibleIds, cache) };
   }
-  return { ...graph, children: graph.children?.map((child) => placeGrids(child, diagram, visibleIds)) };
+  return { ...graph, children: graph.children?.map((child) => placeGrids(child, diagram, visibleIds, cache)) };
 }
 
-function graphNode(resource: ResourceNode, visibleIds: Set<string>): ElkNode | undefined {
+function graphNode(resource: ResourceNode, visibleIds: Set<string>, cache: GridCache): ElkNode | undefined {
   if (!shown(resource, visibleIds)) {
     return undefined;
   }
@@ -183,14 +210,14 @@ function graphNode(resource: ResourceNode, visibleIds: Set<string>): ElkNode | u
   // ELK sees a grid as one fixed-size box; placeGrids fills it in afterwards.
   if (resource.layout === 'grid') {
     const leaf = gridLeafSize(resource);
-    return { id: resource.id, ...(grid(resource, leaf, visibleIds)?.size ?? leaf) };
+    return { id: resource.id, ...(grid(resource, leaf, visibleIds, cache)?.size ?? leaf) };
   }
 
   if (resource.children.length > 0) {
     return {
       id: resource.id,
       children: resource.children
-        .map((child) => graphNode(child, visibleIds))
+        .map((child) => graphNode(child, visibleIds, cache))
         .filter((child): child is ElkNode => child !== undefined),
       layoutOptions: {
         'elk.padding': `[top=${GROUP_PADDING.top},left=${GROUP_PADDING.left},bottom=${GROUP_PADDING.bottom},right=${GROUP_PADDING.right}]`,
@@ -387,6 +414,7 @@ export async function layoutWithEngine(
   const allIds = resourceIds(diagram.resources);
   const visible = visibleIds ?? allIds;
   const { descriptors, graphEdges } = relationEdges(diagram, perspective.relations, visible, allIds);
+  const gridCache: GridCache = new Map();
   const graph: ElkNode = {
     id: 'root',
     layoutOptions: {
@@ -397,11 +425,16 @@ export async function layoutWithEngine(
       'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYER_GAP)
     },
     children: diagram.resources
-      .map((resource) => graphNode(resource, visible))
+      .map((resource) => graphNode(resource, visible, gridCache))
       .filter((node): node is ElkNode => node !== undefined),
     edges: graphEdges
   };
-  const laidOutGraph = placeGrids(stretch(await engine.layout(graph), perspective.orientation), diagram, visible);
+  const laidOutGraph = placeGrids(
+    stretch(await engine.layout(graph), perspective.orientation),
+    diagram,
+    visible,
+    gridCache
+  );
   const nodes = flattenNodes(laidOutGraph, diagram, visible);
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const edges = descriptors.flatMap((descriptor): PlacedEdge[] => {
