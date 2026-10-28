@@ -44,9 +44,6 @@ const RESOURCE_KEYS = new Set([
   'icon',
   'url',
   'children',
-  'abstract',
-  'instanceOf',
-  'iconStyle',
   'layout'
 ]);
 const PERSPECTIVE_KEYS = new Set([
@@ -207,6 +204,11 @@ function parseResource(
   const restricted = hasRestrictedCharacters(sourceId);
   const sourcePath = context.parentPath ? `${context.parentPath}/${sourceId}` : sourceId;
 
+  if (sourceId === 'none' || name === 'none') {
+    context.problems.push(error('Resource cannot be named or identified "none"; it is reserved and would be unreachable', sourcePath));
+    return undefined;
+  }
+
   if (!explicitId && hasRestrictedCharacters(name)) {
     context.problems.push(warn(`Resource "${name}" uses restricted reference characters`, sourcePath));
     return undefined;
@@ -228,15 +230,6 @@ function parseResource(
     context.problems.push(warn(`Duplicate resource id "${sourceId}" preserved as "${id}"`));
   }
 
-  if ('abstract' in input) {
-    context.problems.push(warn('abstract is unsupported and ignored', path));
-  }
-  if ('instanceOf' in input) {
-    context.problems.push(warn('instanceOf is unsupported and ignored', path));
-  }
-  if ('iconStyle' in input) {
-    context.problems.push(warn('iconStyle is unsupported and ignored', path));
-  }
   const layout = readEnumField(input, 'layout', context.problems, path, ['grid'], 'Resource layout must be grid');
 
   const children: ResourceNode[] = [];

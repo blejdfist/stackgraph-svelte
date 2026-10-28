@@ -166,17 +166,25 @@ resources:
     expect(duplicate.diagram.resources[1].sourceId).toBe('shared');
   });
 
-  it('warns on unsupported and unknown resource keys without throwing', () => {
+  it('warns on unknown resource keys without throwing', () => {
     const parsed = parse(`
 resources:
-  - name: bad/name
-    abstract: true
-    instanceOf: Base
+  - name: Safe
     unknownKey: yes
 `);
 
     expect(parsed.problems.length).toBeGreaterThan(0);
     expect(parsed.problems.every((problem) => problem.severity === 'warn')).toBe(true);
+  });
+
+  it('rejects a resource named or identified "none" as reserved', () => {
+    const byName = parse('resources: [{ name: none }]');
+    expect(byName.diagram.resources).toEqual([]);
+    expect(byName.problems).toContainEqual(expect.objectContaining({ severity: 'error' }));
+
+    const byId = parse('resources: [{ name: Safe, id: none }]');
+    expect(byId.diagram.resources).toEqual([]);
+    expect(byId.problems).toContainEqual(expect.objectContaining({ severity: 'error' }));
   });
 
   it.each(['/','^','*','[',']',','])('skips restricted names without an explicit valid id: %s', (char) => {
