@@ -551,6 +551,21 @@ perspectives:
     });
   });
 
+  it('zooms the viewBox in on wheel and resets on focus change', async () => {
+    layoutMock.mockImplementation(deterministicLayout);
+    const { container, findByRole, getByRole } = render(DiagramComponent, { diagram: integrationDiagram });
+    const svg = container.querySelector('svg')!;
+    await findByRole('button', { name: 'App' });
+    const before = svg.getAttribute('viewBox');
+
+    await fireEvent.wheel(svg, { deltaY: -100 });
+    const zoomed = svg.getAttribute('viewBox');
+    expect(zoomed).not.toBe(before);
+
+    await fireEvent.click(getByRole('button', { name: 'B' }));
+    await waitFor(() => expect(svg.getAttribute('viewBox')).not.toBe(zoomed));
+  });
+
   it('dims unrelated resources while hovering', async () => {
     layoutMock.mockImplementation(deterministicLayout);
     const { container, findByRole, getByRole } = render(DiagramComponent, { diagram: integrationDiagram });

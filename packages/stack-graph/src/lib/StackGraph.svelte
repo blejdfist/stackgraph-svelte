@@ -30,7 +30,7 @@
   }: Props = $props();
   const instanceId = $props.id();
 
-  const state = new DiagramState({
+  const diagramState = new DiagramState({
     yaml: () => yaml,
     suppliedDiagram: () => suppliedDiagram,
     perspectiveId: {
@@ -59,12 +59,76 @@
 
   // Exported so the host can render its own Back control: `bind:this={graph}`, then `graph.goBack()`.
   export function goBack(): void {
-    state.goBack();
+    diagramState.goBack();
+  }
+
+  // Manual pan/zoom layered on top of the auto-fit viewBox; reset whenever focus changes since
+  // the fitted box itself changes meaning then.
+  // ponytail: wheel zoom + single-pointer drag pan only, no two-finger pinch; add a pointer-count
+  // tracker in onPointerDown/onPointerMove if touch pinch-to-zoom is needed later.
+  let zoom = $state(1);
+  let pan = $state({ x: 0, y: 0 });
+  let dragging = $state(false);
+  let dragged = false;
+  let dragStart = { x: 0, y: 0 };
+
+  $effect(() => {
+    focusedId;
+    zoom = 1;
+    pan = { x: 0, y: 0 };
+  });
+
+  const appliedViewBox = $derived.by(() => {
+    const { x, y, width, height } = diagramState.viewBox.current;
+    const w = width / zoom;
+    const h = height / zoom;
+    const cx = x + width / 2 + pan.x;
+    const cy = y + height / 2 + pan.y;
+    return `${cx - w / 2} ${cy - h / 2} ${w} ${h}`;
+  });
+
+  function onWheel(event: WheelEvent): void {
+    event.preventDefault();
+    zoom = Math.min(4, Math.max(0.25, zoom * Math.exp(-event.deltaY * 0.001)));
+  }
+
+  function onPointerDown(event: PointerEvent): void {
+    if (event.button !== 0) {
+      return;
+    }
+    dragging = true;
+    dragged = false;
+    dragStart = { x: event.clientX, y: event.clientY };
+    (event.currentTarget as SVGSVGElement).setPointerCapture(event.pointerId);
+  }
+
+  function onPointerMove(event: PointerEvent): void {
+    if (!dragging) {
+      return;
+    }
+    const dx = event.clientX - dragStart.x;
+    const dy = event.clientY - dragStart.y;
+    if (!dragged && Math.hypot(dx, dy) < 3) {
+      return;
+    }
+    dragged = true;
+    const svg = event.currentTarget as SVGSVGElement;
+    const scale = diagramState.viewBox.current.width / svg.clientWidth / zoom;
+    pan = { x: pan.x - dx * scale, y: pan.y - dy * scale };
+    dragStart = { x: event.clientX, y: event.clientY };
+  }
+
+  function onPointerUp(): void {
+    dragging = false;
   }
 
   function clearFocus(event: MouseEvent): void {
+    if (dragged) {
+      dragged = false;
+      return;
+    }
     if (event.target === event.currentTarget) {
-      state.clearFocus();
+      diagramState.clearFocus();
     }
   }
 </script>
@@ -77,44 +141,49 @@
   <!-- svelte-ignore a11y_click_events_have_key_events -->
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <svg
-    class="h-auto w-full font-sans"
+    class={`h-auto w-full touch-none font-sans ${dragging ? 'cursor-grabbing' : 'cursor-grab'}`}
     role="img"
     aria-label="Diagram"
-    viewBox={state.renderedViewBox}
+    viewBox={appliedViewBox}
     onclick={clearFocus}
+    onwheel={onWheel}
+    onpointerdown={onPointerDown}
+    onpointermove={onPointerMove}
+    onpointerup={onPointerUp}
   >
-    {#if state.laidOut}
+    {#if diagramState.laidOut}
       <g class="resource-backgrounds">
-        {#each state.laidOut.nodes as placed (placed.id)}
+        {#each diagramState.laidOut.nodes as placed (placed.id)}
           <ResourceBox
             {placed}
             layer="background"
-            dimmed={state.hoveredIds !== undefined && !state.hoveredIds.has(placed.id)}
-            onSelect={state.selectResource}
-            onHover={state.hoverResource}
+            dimmed={diagramState.hoveredIds !== undefined && !diagramState.hoveredIds.has(placed.id)}
+            onSelect={diagramState.selectResource}
+            onHover={diagramState.hoverResource}
             {icon}
           />
         {/each}
       </g>
       <g class="relations">
-        {#each state.laidOut.edges as edge (edge.id)}
+        {#each diagramState.laidOut.edges as edge (edge.id)}
           <Relation
             {edge}
             idPrefix={instanceId}
-            onHover={state.hoverRelation}
-            dimmed={state.hoveredIds !== undefined && !(state.hoveredIds.has(edge.fromId) && state.hoveredIds.has(edge.toId))}
+            onHover={diagramState.hoverRelation}
+            dimmed={diagramState.hoveredIds !== undefined &&
+              !(diagramState.hoveredIds.has(edge.fromId) && diagramState.hoveredIds.has(edge.toId))}
           />
         {/each}
       </g>
       <g class="resources">
-        {#each state.laidOut.nodes as placed (placed.id)}
+        {#each diagramState.laidOut.nodes as placed (placed.id)}
           <ResourceBox
             {placed}
             layer="foreground"
             focused={focusedId === placed.id}
-            dimmed={state.hoveredIds !== undefined && !state.hoveredIds.has(placed.id)}
-            onSelect={state.selectResource}
-            onHover={state.hoverResource}
+            dimmed={diagramState.hoveredIds !== undefined && !diagramState.hoveredIds.has(placed.id)}
+            onSelect={diagramState.selectResource}
+            onHover={diagramState.hoverResource}
             {icon}
           />
         {/each}
@@ -122,9 +191,9 @@
     {/if}
   </svg>
 
-  {#if state.problems.length > 0}
+  {#if diagramState.problems.length > 0}
     <ul class="diagram-problems" aria-label="Diagram problems">
-      {#each state.problems as problem, index (`${problem.severity}-${problem.path ?? ''}-${problem.message}-${index}`)}
+      {#each diagramState.problems as problem, index (`${problem.severity}-${problem.path ?? ''}-${problem.message}-${index}`)}
         <li class={problem.severity}>{problem.message}</li>
       {/each}
     </ul>
