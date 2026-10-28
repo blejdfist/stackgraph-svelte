@@ -567,17 +567,9 @@ function parsePerspective(
   };
 }
 
-function parseInput(yamlText: string): ParseResult {
-  const document = parseDocument(yamlText, { merge: true });
-  if (document.errors.length > 0) {
-    return {
-      diagram: emptyDiagram(),
-      problems: [error(document.errors[0].message)]
-    };
-  }
-
-  const root: unknown = document.toJS({ maxAliasCount: 100 });
-
+// Resolves an already-parsed YAML/JSON document (e.g. from `parseDocument(text).toJS()`)
+// into a Diagram, without re-parsing text. Exported so diagrams can be built programmatically.
+export function resolveDiagram(root: unknown): ParseResult {
   if (!isPlainObject(root)) {
     return { diagram: emptyDiagram(), problems: [] };
   }
@@ -628,7 +620,15 @@ function parseInput(yamlText: string): ParseResult {
 
 export function parse(yamlText: string): ParseResult {
   try {
-    return parseInput(yamlText);
+    const document = parseDocument(yamlText, { merge: true });
+    if (document.errors.length > 0) {
+      return {
+        diagram: emptyDiagram(),
+        problems: [error(document.errors[0].message)]
+      };
+    }
+
+    return resolveDiagram(document.toJS({ maxAliasCount: 100 }));
   } catch (cause) {
     return {
       diagram: emptyDiagram(),

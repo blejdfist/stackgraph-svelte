@@ -1,10 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { parse } from '../src/lib/parse';
+import { parse, resolveDiagram } from '../src/lib/parse';
 
 const fixtureYaml = readFileSync(new URL('./aws-serverless.yaml', import.meta.url), 'utf8');
 
 describe('parse', () => {
+  it('resolves a diagram from an already-parsed object, without touching YAML text', () => {
+    const resolved = resolveDiagram({ resources: [{ name: 'A' }] });
+
+    expect(resolved.diagram.resources).toMatchObject([{ name: 'A' }]);
+    expect(resolved.problems).toEqual([]);
+  });
+
   it('returns an empty diagram for empty and resource-less YAML', () => {
     expect(parse('').diagram.resources).toEqual([]);
     expect(parse('{}').problems).toEqual([]);

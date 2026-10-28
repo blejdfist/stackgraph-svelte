@@ -10,7 +10,7 @@ export type {
   ResourceNode,
   ResourceStyle
 } from './model';
-export { parse } from './parse';
+export { parse, resolveDiagram } from './parse';
 export { reachable } from './reach';
 export { layout, layoutWithEngine } from './layout';
 export { default as StackGraph } from './StackGraph.svelte';
