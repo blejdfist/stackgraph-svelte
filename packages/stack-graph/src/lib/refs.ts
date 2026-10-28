@@ -39,14 +39,11 @@ function matchesByName(nodes: ResourceNode[], ref: string): ResourceNode[] {
   return nodes.filter((node) => node.name === ref);
 }
 
+// Matches by sourceId first, falling back to name; used both for bare references and for
+// resolving one `/`-chain segment against a parent's direct children.
 function bareMatches(nodes: ResourceNode[], ref: string): ResourceNode[] {
   const sourceIdMatches = matchesBySourceId(nodes, ref);
   return sourceIdMatches.length > 0 ? sourceIdMatches : matchesByName(nodes, ref);
-}
-
-function directChildMatches(nodes: ResourceNode[], ref: string): ResourceNode[] {
-  const sourceIdMatches = nodes.filter((node) => node.sourceId === ref);
-  return sourceIdMatches.length > 0 ? sourceIdMatches : nodes.filter((node) => node.name === ref);
 }
 
 type ResolveResult = {
@@ -87,7 +84,7 @@ function resolveChain(
     const next: ResourceNode[] = [];
 
     for (const node of current) {
-      next.push(...directChildMatches(node.children, segment));
+      next.push(...bareMatches(node.children, segment));
     }
 
     current = dedupeNodes(next);

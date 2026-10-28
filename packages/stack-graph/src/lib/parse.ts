@@ -135,6 +135,26 @@ function readEnumField<T extends string>(
   return undefined;
 }
 
+function readBooleanField(
+  input: Record<string, unknown>,
+  key: string,
+  problems: Problem[],
+  path: string,
+  fallbackMessage: string
+): boolean | undefined {
+  if (!(key in input)) {
+    return undefined;
+  }
+
+  const value = input[key];
+  if (typeof value === 'boolean') {
+    return value;
+  }
+
+  problems.push(warn(fallbackMessage, path));
+  return undefined;
+}
+
 function pushUnknownKeys(
   problems: Problem[],
   keys: Iterable<string>,
@@ -476,12 +496,13 @@ function parseRelation(
       ) ?? context.options.defaultArrowColor ?? RELATION_DEFAULTS.color
     ),
     secondary:
-      'secondary' in input
-        ? typeof input.secondary === 'boolean'
-          ? input.secondary
-          : (context.problems.push(warn('Relation secondary must be a boolean', `${context.path}.secondary`)),
-            RELATION_DEFAULTS.secondary)
-        : RELATION_DEFAULTS.secondary
+      readBooleanField(
+        input,
+        'secondary',
+        context.problems,
+        `${context.path}.secondary`,
+        'Relation secondary must be a boolean'
+      ) ?? RELATION_DEFAULTS.secondary
   };
 }
 
