@@ -1,0 +1,13 @@
+{
+  "name": "stack-graph-workspace",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm -F stack-graph-demo dev",
+    "lib:build": "pnpm -F stack-graph build",
+    "lib:check": "pnpm -F stack-graph check",
+    "lib:test": "pnpm -F stack-graph test",
+    "demo:build": "pnpm -F stack-graph-demo build",
+    "demo:preview": "pnpm -F stack-graph-demo preview"
+  }
+}

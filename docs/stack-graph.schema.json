@@ -1,0 +1,145 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "stack-graph.schema.json",
+  "title": "stack-graph diagram",
+  "description": "YAML diagram rendered by the stack-graph Svelte component. A diagram is a tree of `resources` (boxes, nested via `children`) plus one or more `perspectives`, each a set of `relations` (arrows) between resources. Only resources that take part in a perspective's relations (and their ancestors) are drawn in that perspective. Unknown keys are ignored with a warning. YAML anchors/aliases and merge keys (`<<: *name`) are supported. Example: docs/aws-serverless.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "description": {
+      "type": "string",
+      "description": "Free-text summary of the whole diagram."
+    },
+    "styles": {
+      "type": "object",
+      "description": "Scratch area for YAML anchors that resources merge in with `<<: *anchor`. Ignored by the renderer itself. Each entry is usually a partial resource, e.g. `lambda: &lambda {color: orange-500, icon: logos:aws-lambda}`.",
+      "additionalProperties": { "type": "object" }
+    },
+    "resources": {
+      "type": "array",
+      "description": "Top-level resources. Nest related resources under a parent via `children` to draw them inside a container box.",
+      "items": { "$ref": "#/$defs/resource" }
+    },
+    "perspectives": {
+      "type": "array",
+      "description": "Views of the diagram. The first one is shown by default; the user can switch between them.",
+      "items": { "$ref": "#/$defs/perspective" }
+    }
+  },
+  "$defs": {
+    "refSafe": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^[^/^*\\[\\],]+$",
+      "description": "Must not contain any of / ^ * [ ] , (they are reference-syntax characters)."
+    },
+    "color": {
+      "type": "string",
+      "description": "Tailwind palette name like `blue-600`, `gray-700`, `orange-500` (preferred), or any CSS color (`royalblue`, `#336699`)."
+    },
+    "reference": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Resource reference expression. A bare token matches any resource in the tree by `id`, falling back to `name` (it should be unique; ambiguous matches are warned about but all are used). `A/B` = child B directly under A. `A//B` = B anywhere under A. Comma-separate to target several: `GetUser, ListOrders`. Perspective aliases are expanded. `none` is reserved and resolves to nothing."
+    },
+    "resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Display name. Used as the id when `id` is omitted, in which case it must not contain / ^ * [ ] ,"
+        },
+        "id": {
+          "$ref": "#/$defs/refSafe",
+          "description": "Stable identifier used in relation references. Set it when the name has spaces/special characters or is not unique, e.g. name `Get User`, id `GetUser`. Must not contain / ^ * [ ] ,"
+        },
+        "subtitle": { "type": "string", "description": "Small text under the name, e.g. the service type (`Amazon DynamoDB`)." },
+        "description": { "type": "string", "description": "Markdown shown in the details panel when the resource is selected." },
+        "color": { "$ref": "#/$defs/color", "default": "gray-700", "description": "Border/text/accent color. Use it to encode service type." },
+        "backgroundColor": { "$ref": "#/$defs/color", "default": "white" },
+        "style": {
+          "enum": ["default", "plural", "dashed", "outline", "flat"],
+          "default": "default",
+          "description": "`plural` draws a stacked box (collections: tables, buckets, fleets); `dashed`/`outline`/`flat` are lighter container looks."
+        },
+        "icon": {
+          "type": "string",
+          "description": "Icon name passed to the host app's icon snippet. The demo uses Iconify names, e.g. `logos:aws-lambda`, `mdi:web`."
+        },
+        "url": { "type": "string", "format": "uri", "description": "Link shown in the details panel." },
+        "layout": {
+          "enum": ["grid"],
+          "description": "How a container arranges its children. Omit to follow the relations (layered). `grid` packs the children into compact rows, ignoring relations inside it; use it for wide containers of mostly unrelated boxes. Relations into a grid still position the grid as a whole."
+        },
+        "children": {
+          "type": "array",
+          "description": "Nested resources, drawn inside this one.",
+          "items": { "$ref": "#/$defs/resource" }
+        },
+        "<<": { "description": "YAML merge key (`<<: *anchor`), resolved before parsing." }
+      },
+      "if": { "not": { "required": ["id"] } },
+      "then": { "properties": { "name": { "$ref": "#/$defs/refSafe" } } }
+    },
+    "perspective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "relations"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Tab label." },
+        "id": { "type": "string", "description": "Defaults to `name`." },
+        "color": { "$ref": "#/$defs/color", "default": "royalblue", "description": "Accent color of the perspective tab." },
+        "notes": { "type": "string", "description": "Markdown explaining this view." },
+        "orientation": {
+          "enum": ["leftToRight", "topToBottom"],
+          "default": "leftToRight",
+          "description": "Main flow direction of the layout."
+        },
+        "aliases": {
+          "type": "array",
+          "description": "Short names usable in this perspective's references.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["alias", "for"],
+            "properties": {
+              "alias": { "type": "string", "minLength": 1 },
+              "for": { "$ref": "#/$defs/reference" }
+            }
+          }
+        },
+        "options": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "defaultArrowColor": { "$ref": "#/$defs/color", "description": "Color for relations without `color`." },
+            "defaultArrowLabel": { "type": "string", "description": "Label for relations without `label`." }
+          }
+        },
+        "relations": {
+          "type": "array",
+          "description": "Arrows. A relation with N `from` and M `to` resources draws N×M arrows.",
+          "items": { "$ref": "#/$defs/relation" }
+        }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["from", "to"],
+      "properties": {
+        "from": { "$ref": "#/$defs/reference" },
+        "to": { "$ref": "#/$defs/reference" },
+        "via": { "$ref": "#/$defs/reference", "description": "Intermediate resource(s) the arrows route through, e.g. a load balancer or queue." },
+        "label": { "type": "string", "description": "Short verb on the arrow: `invoke`, `read`, `publish`." },
+        "description": { "type": "string", "description": "Markdown shown when the relation is selected." },
+        "arrowDirection": { "enum": ["forward", "backward", "bidirectional"], "default": "forward" },
+        "color": { "$ref": "#/$defs/color", "default": "gray-400" },
+        "secondary": { "type": "boolean", "default": false, "description": "Drawn but ignored by the layout engine, so it does not pull boxes around. Use for side-calls (logging, auth)." }
+      }
+    }
+  }
+}

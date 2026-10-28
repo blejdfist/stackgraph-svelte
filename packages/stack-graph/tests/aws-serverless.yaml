@@ -1,0 +1,126 @@
+description: |
+  A serverless AWS application. A frontend web app and a mobile app both call
+  into a set of AWS Lambda functions. Some Lambda functions read from a
+  database; others save data to an S3 bucket. The clients, the Lambda
+  functions, and the storage layer are each grouped together.
+
+# --- Styles ------------------------------------------------------------------
+# Reusable style definitions. Resources pull one in with `<<: *name` and may
+# override any single property by restating it.
+# Icons are Iconify names (https://icon-sets.iconify.design/), rendered by the demo page.
+styles:
+  client: &client
+    color: teal-700
+  container: &container
+    color: gray-700
+  lambda: &lambda
+    color: orange-500
+    icon: logos:aws-lambda
+  database: &database
+    color: blue-700
+    style: plural
+    icon: logos:aws-dynamodb
+  bucket: &bucket
+    color: green-700
+    style: plural
+    icon: logos:aws-s3
+
+resources:
+- name: Clients
+  <<: *container
+  children:
+  - name: Frontend Web App
+    <<: *client
+    icon: mdi:web
+    subtitle: Browser SPA
+  - name: Mobile App
+    <<: *client
+    icon: mdi:cellphone
+    subtitle: iOS, Android
+  - name: Other App
+    <<: *client
+    icon: mdi:application-outline
+
+- name: Lambda Functions
+  <<: *container
+  subtitle: AWS Lambda
+  children:
+  - name: Get User
+    id: GetUser
+    <<: *lambda
+    subtitle: reads database
+  - name: List Orders
+    id: ListOrders
+    <<: *lambda
+    subtitle: reads database
+  - name: Upload Document
+    id: UploadDocument
+    <<: *lambda
+    subtitle: saves to S3
+  - name: Export Report
+    id: ExportReport
+    <<: *lambda
+    subtitle: saves to S3
+  - name: Add Admin
+    id: AddAdmin
+    <<: *lambda
+
+- name: Storage
+  <<: *container
+  children:
+  - name: Database
+    <<: *database
+    subtitle: Amazon DynamoDB
+  - name: S3
+    <<: *bucket
+    subtitle: Object storage
+  - name: Cognito
+    <<: *database
+    icon: logos:aws-cognito
+
+perspectives:
+
+- name: Full Stack
+  color: blue-600
+  orientation: topToBottom
+  notes: |
+    Both clients call the same pool of Lambda functions. The read-path
+    functions (Get User, List Orders) query the database; the write-path
+    functions (Upload Document, Export Report) persist objects to S3.
+  relations:
+  - from: Frontend Web App, Mobile App
+    to: GetUser, ListOrders, UploadDocument, ExportReport
+    label: invoke
+    arrowDirection: forward
+  - from: GetUser, ListOrders
+    to: Database
+    label: read
+    arrowDirection: forward
+  - from: UploadDocument, ExportReport
+    to: S3
+    label: save
+    arrowDirection: forward
+  - from: Other App
+    to: ExportReport, AddAdmin
+    label: invoke
+    arrowDirection: forward
+  - from: AddAdmin
+    to: Cognito
+    label: create user
+    arrowDirection: forward
+
+- name: API Only
+  color: purple-600
+  orientation: leftToRight
+  notes: |
+    Simplified view showing only the core API flow. Frontend and Mobile apps
+    invoke the main Lambda functions that read from the database.
+  relations:
+  - from: Frontend Web App, Mobile App
+    to: GetUser, ListOrders
+    label: invoke
+    arrowDirection: forward
+  - from: GetUser, ListOrders
+    to: Database
+    label: read
+    arrowDirection: forward

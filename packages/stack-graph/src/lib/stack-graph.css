@@ -1,0 +1,7 @@
+/* Self-contained styles, injected by StackGraph.svelte. No preflight: never reset the host page. */
+/* `theme(static)` emits every palette variable so YAML colors like `violet-600` resolve at runtime. */
+/* Declare Tailwind's full layer order first: this sheet can land before the host's, and a partial
+   order would rank the host's `base` (preflight) above `utilities`, wiping out its utilities. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme) theme(static);
+@import "tailwindcss/utilities.css" layer(utilities) source("./");

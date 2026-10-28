@@ -1,0 +1,46 @@
+{
+  "name": "stack-graph",
+  "version": "1.0.0",
+  "private": false,
+  "type": "module",
+  "description": "Interactive architecture diagrams from YAML",
+  "exports": {
+    ".": {
+      "types": "./src/lib/index.ts",
+      "browser": "./dist/stack-graph.js",
+      "default": "./dist/server/index.js"
+    }
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "build": "vite build && vite build --ssr src/lib/index.ts --outDir dist/server",
+    "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "dompurify": "^3.0.0",
+    "elkjs": "^0.9.0",
+    "marked": "^14.0.0",
+    "yaml": "^2.0.0"
+  },
+  "peerDependencies": {
+    "svelte": "^5.20.0"
+  },
+  "devDependencies": {
+    "@sveltejs/adapter-auto": "^3.0.0",
+    "@sveltejs/kit": "^2.0.0",
+    "@sveltejs/package": "^2.0.0",
+    "@sveltejs/vite-plugin-svelte": "^5.1.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/jest-dom": "^6.0.0",
+    "@testing-library/svelte": "^5.0.0",
+    "@types/node": "^26.6.3",
+    "jsdom": "^25.0.0",
+    "svelte": "^5.0.0",
+    "svelte-check": "^4.0.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.0.0",
+    "vite": "^6.0.0",
+    "vitest": "^3.2.7"
+  }
+}

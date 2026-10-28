@@ -1,0 +1,5 @@
+.worktrees/
+.superpowers/
+.svelte-kit/
+dist/
+node_modules/
