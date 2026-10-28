@@ -513,6 +513,20 @@ perspectives:
     expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
   });
 
+  it('does not start a background drag when pressing down on a resource', async () => {
+    layoutMock.mockImplementation(deterministicLayout);
+    const { container, findByRole } = render(DiagramComponent, { diagram: integrationDiagram });
+    const svg = container.querySelector('svg')!;
+    const button = await findByRole('button', { name: 'B' });
+    layoutMock.mockClear();
+
+    await fireEvent.pointerDown(button, { button: 0, clientX: 10, clientY: 10 });
+    expect(svg.getAttribute('class')).not.toContain('cursor-grabbing');
+
+    await fireEvent.click(button);
+    expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
+  });
+
   it('restores the full graph when clicking the background', async () => {
     layoutMock.mockImplementation(deterministicLayout);
     const { container, findByRole } = render(DiagramComponent, { diagram: integrationDiagram });

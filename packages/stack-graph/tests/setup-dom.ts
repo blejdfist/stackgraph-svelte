@@ -24,6 +24,13 @@ if (typeof window !== 'undefined' && !window.matchMedia) {
   });
 }
 
+// jsdom has no pointer capture; the pan/zoom drag handling calls it on background pointerdown.
+if (typeof Element !== 'undefined' && !Element.prototype.setPointerCapture) {
+  Element.prototype.setPointerCapture = (): void => {};
+  Element.prototype.releasePointerCapture = (): void => {};
+  Element.prototype.hasPointerCapture = (): boolean => false;
+}
+
 // jsdom has no Web Animations API. Svelte's `fade` transition calls `Element.animate`
 // even when motion is allowed, so unreduced-motion tests need a stub that settles async
 // instead of hanging; it does not try to mimic real animation timing.

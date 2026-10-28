@@ -93,7 +93,9 @@
   }
 
   function onPointerDown(event: PointerEvent): void {
-    if (event.button !== 0) {
+    // Only the empty background pans: capturing the pointer on a resource/relation would
+    // retarget its click to the svg and silently swallow selection.
+    if (event.button !== 0 || event.target !== event.currentTarget) {
       return;
     }
     dragging = true;
