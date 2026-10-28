@@ -2,7 +2,8 @@
   import type { Snippet } from 'svelte';
   import Relation from './Relation.svelte';
   import ResourceBox from './ResourceBox.svelte';
-  import { layout, type LaidOut } from './layout';
+  import type { LaidOut } from './layout';
+  import { layout } from './default-engine';
   import type { Diagram as DiagramModel, Problem } from './model';
   import { motion } from './motion';
   import { parse } from './parse';

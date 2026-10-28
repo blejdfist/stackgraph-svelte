@@ -13,10 +13,7 @@ import { setReducedMotion } from './setup-dom';
 
 const layoutMock = vi.hoisted(() => vi.fn());
 
-vi.mock('../src/lib/layout', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../src/lib/layout')>();
-  return { ...actual, layout: layoutMock };
-});
+vi.mock('../src/lib/default-engine', () => ({ layout: layoutMock }));
 
 const resource: ResourceNode = {
   id: 'service',

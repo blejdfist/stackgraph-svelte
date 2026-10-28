@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Diagram, Perspective, Relation, ResourceNode } from '../src/lib/model';
-import { curve, layoutWithEngine, stretch, type ElkNode, type LayoutEngine } from '../src/lib/layout';
+import { layoutWithEngine, stretch, type ElkNode, type LayoutEngine } from '../src/lib/layout';
+import { curve } from '../src/lib/geometry';
 import { parse } from '../src/lib/parse';
 import { reachable } from '../src/lib/reach';
 import { elkTestEngine } from './elk-engine';
@@ -351,7 +352,7 @@ describe('layout', () => {
       constructor(url: string) { super(url); workers.push(this); }
     });
     const { default: workerUrl } = await import('elkjs/lib/elk-worker.min.js?url');
-    const { layout } = await import('../src/lib/layout');
+    const { layout } = await import('../src/lib/default-engine');
     const a = node({ id: 'A', sourceId: 'A', path: 'A', name: 'A' });
 
     expect((await layout(diagram([a], []), 'main')).nodes[0].id).toBe('A');
@@ -371,7 +372,7 @@ describe('layout', () => {
         }
       }
     });
-    const { layout } = await import('../src/lib/layout');
+    const { layout } = await import('../src/lib/default-engine');
     const a = node({ id: 'A', sourceId: 'A', path: 'A', name: 'A' });
 
     await expect(layout(diagram([a], []), 'main')).rejects.toBe(failure);
@@ -380,7 +381,7 @@ describe('layout', () => {
   it('allows an injected worker factory to recover from construction failure', async () => {
     const { createWorkerLayoutEngine } = await import('../src/lib/layout');
     let attempts = 0;
-    const engine = createWorkerLayoutEngine((url) => {
+    const engine = createWorkerLayoutEngine('elk-worker.js', (url) => {
       if (attempts++ === 0) throw new Error('worker startup failed');
       return new ControlledWorker(url) as unknown as Worker;
     });
@@ -399,7 +400,7 @@ describe('layout', () => {
         if (workers.length > 1 || message.cmd === 'register') super.postMessage(message);
       }
     });
-    const { layout } = await import('../src/lib/layout');
+    const { layout } = await import('../src/lib/default-engine');
     const a = node({ id: 'A', sourceId: 'A', path: 'A', name: 'A' });
     const input = diagram([a], []);
     const pending = Promise.allSettled([layout(input, 'main'), layout(input, 'main')]);
