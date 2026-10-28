@@ -191,9 +191,10 @@ export class DiagramState {
     this.#io.focusedId.set(this.focusHistory.pop() ?? null);
   };
 
+  // Clicking empty canvas steps back exactly one level, same as the Back button, instead of
+  // jumping straight to the top: the two gestures used to disagree about what "back" means.
   clearFocus = (): void => {
-    this.#io.focusedId.set(null);
-    this.focusHistory = [];
+    this.goBack();
     this.hoveredResourceId = null;
     this.activeResourceId = null;
     this.activeRelationId = null;

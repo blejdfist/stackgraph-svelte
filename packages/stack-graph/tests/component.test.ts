@@ -532,6 +532,25 @@ perspectives:
     });
   });
 
+  it('steps back one focus level per background click, same as the Back button', async () => {
+    layoutMock.mockImplementation(deterministicLayout);
+    const { container, findByRole, getByRole } = render(DiagramComponent, { diagram: integrationDiagram });
+
+    await fireEvent.click(await findByRole('button', { name: 'App' }));
+    await fireEvent.click(getByRole('button', { name: 'B' }));
+    layoutMock.mockClear();
+
+    await fireEvent.click(container.querySelector('svg')!);
+    await waitFor(() => {
+      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
+    });
+
+    await fireEvent.click(container.querySelector('svg')!);
+    await waitFor(() => {
+      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B', 'C', 'D']));
+    });
+  });
+
   it('dims unrelated resources while hovering', async () => {
     layoutMock.mockImplementation(deterministicLayout);
     const { container, findByRole, getByRole } = render(DiagramComponent, { diagram: integrationDiagram });
