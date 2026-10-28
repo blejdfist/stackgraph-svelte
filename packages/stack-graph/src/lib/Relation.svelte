@@ -75,14 +75,19 @@
     marker-end={hasEndMarker ? `url(#${endMarkerId})` : undefined}
   />
   <path
+    class="cursor-pointer"
     data-testid="relation-hit-area"
-    role="presentation"
+    role="button"
+    tabindex="0"
+    aria-label={edge.relation.label ?? 'Relation'}
     d={pathData}
     fill="none"
     stroke="transparent"
     stroke-width="16"
     onpointerenter={() => onHover(edge.id)}
     onpointerleave={() => onHover(null)}
+    onfocus={() => onHover(edge.id)}
+    onblur={() => onHover(null)}
   />
   {#if label}
     {#if reversed}

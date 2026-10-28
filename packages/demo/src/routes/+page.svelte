@@ -71,6 +71,19 @@
         ← Back
       </button>
     {/if}
+    <details class="rounded-box bg-base-100 p-3 text-xs shadow-sm">
+      <summary class="cursor-pointer font-semibold">Legend</summary>
+      <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
+        <dt class="font-medium">Solid box</dt>
+        <dd class="opacity-70">A single resource</dd>
+        <dt class="font-medium">Stacked box</dt>
+        <dd class="opacity-70">A collection (`plural` style)</dd>
+        <dt class="font-medium">Dashed / outline box</dt>
+        <dd class="opacity-70">A lighter container grouping</dd>
+        <dt class="font-medium">Arrow</dt>
+        <dd class="opacity-70">A relation; its color and label are set per diagram</dd>
+      </dl>
+    </details>
     <StackGraph
       {yaml}
       bind:selectedResourceId

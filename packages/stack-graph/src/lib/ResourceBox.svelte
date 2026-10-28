@@ -82,6 +82,8 @@
   class:focused
   class:dimmed
   class:plural={placed.node.style === 'plural'}
+  class:cursor-pointer={!isContainer}
+  class:cursor-default={isContainer}
   opacity={opacity}
   data-treatment={treatment}
   role="button"

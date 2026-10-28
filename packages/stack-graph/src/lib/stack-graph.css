@@ -5,3 +5,15 @@
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme) theme(static);
 @import "tailwindcss/utilities.css" layer(utilities) source("./");
+
+/* Keyboard focus ring for resources and relations; neither has one by default on SVG elements. */
+[tabindex]:focus-visible {
+  outline: 2px solid var(--color-blue-600, #2563eb);
+  outline-offset: 2px;
+}
+
+/* The resource currently drilled into, distinct from keyboard focus above. */
+g.focused .resource-box {
+  stroke: var(--color-blue-600, #2563eb);
+  stroke-width: 2;
+}
