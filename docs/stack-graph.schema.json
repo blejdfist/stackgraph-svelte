@@ -17,7 +17,7 @@
     },
     "resources": {
       "type": "array",
-      "description": "Top-level resources. Nest related resources under a parent via `children` to draw them inside a container box.",
+      "description": "Top-level resources. Nest related resources under a parent via `children` to draw them inside a container box. The parser caps nesting at 128 levels and the whole tree at 10,000 resources (after YAML anchors are expanded), and fails the parse if either limit is exceeded.",
       "items": { "$ref": "#/$defs/resource" }
     },
     "perspectives": {
@@ -40,7 +40,7 @@
     "reference": {
       "type": "string",
       "minLength": 1,
-      "description": "Resource reference expression. A bare token matches any resource in the tree by `id`, falling back to `name` (it should be unique; ambiguous matches are warned about but all are used). `A/B` = child B directly under A. `A//B` = B anywhere under A. Comma-separate to target several: `GetUser, ListOrders`. Perspective aliases are expanded. `none` is reserved and resolves to nothing."
+      "description": "Resource reference expression. A bare token matches any resource in the tree by `id`, falling back to `name` (it should be unique; an ambiguous bare match is an error naming every match). `A/B` = child B directly under A only; use `A//B` instead if B is nested deeper than a direct child. Comma-separate to target several: `GetUser, ListOrders`. Perspective aliases are expanded, including as the first segment of an `A/B` chain. `none` is reserved and resolves to nothing; naming a resource `none` is rejected at parse time."
     },
     "resource": {
       "type": "object",
