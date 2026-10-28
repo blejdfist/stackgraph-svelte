@@ -90,14 +90,6 @@
       ? reachable(activePerspective, hoveredResourceId, model)
       : undefined
   );
-  const resourceDetail = $derived(
-    activeResourceId && !activeRelationId ? model.byId.get(activeResourceId) : undefined
-  );
-  const relationDetail = $derived(
-    activeRelationId
-      ? laidOut?.edges.find((edge) => edge.id === activeRelationId)
-      : undefined
-  );
   const problems = $derived([...inputProblems, ...layoutProblems]);
 
   $effect(() => {

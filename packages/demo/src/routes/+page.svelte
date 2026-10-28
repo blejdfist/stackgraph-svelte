@@ -5,6 +5,7 @@
   import yaml from '../../../../docs/aws-serverless.yaml?raw';
 
   let selectedResourceId: string | null = null;
+  let selectedRelationId: string | null = null;
   let perspectiveId: string | undefined;
   let focusedId: string | null = null;
   let graph: ReturnType<typeof StackGraph>;
@@ -13,6 +14,12 @@
   const diagram = parsed.diagram;
 
   $: selectedResource = selectedResourceId ? diagram.byId.get(selectedResourceId) : null;
+  $: activePerspective =
+    diagram.perspectives.find((perspective) => perspective.id === perspectiveId) ??
+    diagram.perspectives[0];
+  $: selectedRelation = selectedRelationId
+    ? activePerspective?.relations.find((relation) => relation.id === selectedRelationId)
+    : null;
 </script>
 
 <svelte:head>
@@ -39,6 +46,13 @@
         {#if selectedResource.description}
           <p class="truncate opacity-80">{selectedResource.description}</p>
         {/if}
+      {:else if selectedRelation}
+        <p class="truncate font-semibold">
+          {selectedRelation.label ?? 'Relation'}
+        </p>
+        {#if selectedRelation.description}
+          <p class="truncate opacity-80">{selectedRelation.description}</p>
+        {/if}
       {/if}
     </div>
 
@@ -57,7 +71,14 @@
         ← Back
       </button>
     {/if}
-    <StackGraph {yaml} bind:selectedResourceId bind:perspectiveId bind:focusedId bind:this={graph}>
+    <StackGraph
+      {yaml}
+      bind:selectedResourceId
+      bind:selectedRelationId
+      bind:perspectiveId
+      bind:focusedId
+      bind:this={graph}
+    >
       {#snippet icon(name)}
         <Icon icon={name} width="100%" height="100%" />
       {/snippet}
