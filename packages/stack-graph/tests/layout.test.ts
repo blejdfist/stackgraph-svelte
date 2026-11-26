@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import type { Diagram, Perspective, Relation, ResourceNode } from '../src/lib/model';
 import { layoutWithEngine, stretch, type ElkNode, type LayoutEngine } from '../src/lib/layout';
-import { curve } from '../src/lib/geometry';
+import { curve, curves } from '../src/lib/geometry';
 import { parse } from '../src/lib/parse';
 import { reachable } from '../src/lib/reach';
 import { elkTestEngine } from './elk-engine';
@@ -187,7 +187,7 @@ perspectives:
 
     expect(problems).toEqual([]);
     expect(['A', 'B', 'C', 'D'].map((id) => [at(id).x - at('A').x, at(id).y - at('A').y])).toEqual([
-      [0, 0], [at('A').width + 40, 0], [0, at('A').height + 40], [at('A').width + 40, at('A').height + 40]
+      [0, 0], [at('A').width + 20, 0], [0, at('A').height + 20], [at('A').width + 20, at('A').height + 20]
     ]);
     expect(new Set(['A', 'B', 'C', 'D'].map((id) => `${at(id).width}x${at(id).height}`)).size).toBe(1);
     expect(at('Group').width).toBe(at('Other').width);
@@ -234,7 +234,7 @@ perspectives:
       [placed.x, placed.y, placed.width, placed.height].every(Number.isFinite)
     )).toBe(true);
     expect(input.layoutOptions?.['elk.layered.spacing.nodeNodeBetweenLayers']).toBe('100');
-    expect(input.children?.find((child) => child.id === 'App')?.layoutOptions?.['elk.spacing.nodeNode']).toBe('40');
+    expect(input.children?.find((child) => child.id === 'App')?.layoutOptions?.['elk.spacing.nodeNode']).toBe('20');
     // App fills the root's 152px span, and Child fills App below the 28px label band.
     expect(result.nodes.find((placed) => placed.id === 'Child')).toMatchObject({ x: 20, y: 48, height: 104 });
     expect(result.edges).toContainEqual(expect.objectContaining({ relation: secondary }));
@@ -524,6 +524,70 @@ describe('curve', () => {
   });
 });
 
+describe('curves', () => {
+  const end = (id: string, y: number, x = 0) => ({ id, box: { x, y, width: 100, height: 50 } });
+
+  it('spreads edges entering one side evenly, without crossing', () => {
+    const s3 = { id: 'S3', box: { x: 300, y: 0, width: 100, height: 100 } };
+    const [fromLow, fromUp] = curves(
+      [
+        { id: 'low', from: end('Low', 300), to: s3 },
+        { id: 'up', from: end('Up', -300), to: s3 }
+      ],
+      'leftToRight'
+    );
+
+    expect(fromUp[3].y).toBeCloseTo(100 / 3);
+    expect(fromLow[3].y).toBeCloseTo(200 / 3);
+  });
+
+  it('spreads edges leaving one side apart', () => {
+    const from = { id: 'App', box: { x: 0, y: 0, width: 100, height: 90 } };
+    const paths = curves(
+      [
+        { id: 'a', from, to: end('B', 200, 300) },
+        { id: 'b', from, to: end('C', -200, 300) }
+      ],
+      'leftToRight'
+    );
+
+    expect(paths.map(([start]) => start.y)).toEqual([60, 30]);
+  });
+});
+
+describe('straight curves', () => {
+  it('draws edges straight when the boxes overlap and the spread leaves room', () => {
+    const tall = { id: 'Tall', box: { x: 0, y: 0, width: 100, height: 200 } };
+    const paths = curves(
+      [
+        { id: 'a', from: tall, to: { id: 'A', box: { x: 300, y: 0, width: 100, height: 80 } } },
+        { id: 'b', from: tall, to: { id: 'B', box: { x: 300, y: 120, width: 100, height: 80 } } }
+      ],
+      'leftToRight'
+    );
+
+    for (const [start, , , end] of paths) {
+      expect(start.y).toBe(end.y);
+    }
+    expect(paths[0][0].y).toBeLessThan(paths[1][0].y);
+  });
+
+  it('draws top-to-bottom edges straight too', () => {
+    const [[start, , , end]] = curves(
+      [
+        {
+          id: 'a',
+          from: { id: 'A', box: { x: 0, y: 0, width: 200, height: 50 } },
+          to: { id: 'B', box: { x: 100, y: 200, width: 200, height: 50 } }
+        }
+      ],
+      'topToBottom'
+    );
+
+    expect(start.x).toBe(end.x);
+  });
+});
+
 describe('stretch', () => {
   const box = (id: string, x: number, y: number, width: number, height: number, children?: ElkNode[]): ElkNode =>
     ({ id, x, y, width, height, ...(children ? { children } : {}) });
@@ -544,8 +608,8 @@ describe('stretch', () => {
       box('L', 300, 100, 140, 52)
     ]), 'leftToRight');
 
-    expect(find(result, 'a')).toMatchObject({ y: 28, height: 106 });
-    expect(find(result, 'b')).toMatchObject({ y: 174, height: 106 });
+    expect(find(result, 'a')).toMatchObject({ y: 28, height: 116 });
+    expect(find(result, 'b')).toMatchObject({ y: 164, height: 116 });
     expect(find(result, 'L')).toMatchObject({ y: 0, height: 300 });
   });
 
@@ -556,16 +620,16 @@ describe('stretch', () => {
     ]), 'leftToRight');
 
     expect(find(result, 'a')).toMatchObject({ y: 28, height: 52 });
-    expect(find(result, 'b')).toMatchObject({ y: 120, height: 70 });
+    expect(find(result, 'b')).toMatchObject({ y: 100, height: 70 });
   });
 
-  it('falls back to 40px gaps when leaf members are taller than the inner height (spare < 0)', () => {
+  it('falls back to 20px gaps when leaf members are taller than the inner height (spare < 0)', () => {
     const result = stretch(root([
       box('G', 0, 0, 200, 100, [box('a', 20, 28, 160, 52), box('b', 20, 120, 160, 70)])
     ]), 'leftToRight');
 
     expect(find(result, 'a')).toMatchObject({ y: 28, height: 52 });
-    expect(find(result, 'b')).toMatchObject({ y: 120, height: 70 });
+    expect(find(result, 'b')).toMatchObject({ y: 100, height: 70 });
   });
 
   it('keeps group heights in mixed columns and spreads spare space as gaps', () => {

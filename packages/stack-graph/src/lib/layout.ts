@@ -1,7 +1,7 @@
 import ELK, { type ElkExtendedEdge, type ElkNode as ElkGraphNode } from 'elkjs/lib/elk-api.js';
 import type { Diagram, Orientation, Relation, ResourceNode } from './model';
 import { walkAncestors } from './model';
-import { curve, type Point } from './geometry';
+import { curves, type Point } from './geometry';
 
 export type ElkNode = ElkGraphNode;
 export type { Point } from './geometry';
@@ -45,7 +45,9 @@ const LEAF_MIN_WIDTH = 140;
 const LEAF_MAX_WIDTH = 300;
 const LEAF_HEIGHT = 52;
 const GROUP_PADDING = { top: 28, left: 20, bottom: 20, right: 20 };
+// Between top-level groups, and between the members inside a group.
 const NODE_GAP = 40;
+const MEMBER_GAP = 20;
 const LAYER_GAP = 100;
 
 function leafSize(resource: ResourceNode): { width: number; height: number } {
@@ -107,8 +109,8 @@ function rowHeights(heights: number[], columns: number): number[] {
 
 function gridBox(columns: number, cellWidth: number, rows: number[]): Size {
   return {
-    width: GROUP_PADDING.left + GROUP_PADDING.right + columns * cellWidth + (columns - 1) * NODE_GAP,
-    height: GROUP_PADDING.top + GROUP_PADDING.bottom + rows.reduce((sum, height) => sum + height, 0) + (rows.length - 1) * NODE_GAP
+    width: GROUP_PADDING.left + GROUP_PADDING.right + columns * cellWidth + (columns - 1) * MEMBER_GAP,
+    height: GROUP_PADDING.top + GROUP_PADDING.bottom + rows.reduce((sum, height) => sum + height, 0) + (rows.length - 1) * MEMBER_GAP
   };
 }
 
@@ -198,7 +200,7 @@ function gridChildren(
   const extra = Math.max(0, box.width - contentWidth) / measured.columns;
   const left = GROUP_PADDING.left;
   const tops = rows.map((_, row) =>
-    GROUP_PADDING.top + rows.slice(0, row).reduce((sum, height) => sum + height + NODE_GAP, 0)
+    GROUP_PADDING.top + rows.slice(0, row).reduce((sum, height) => sum + height + MEMBER_GAP, 0)
   );
   return members(resource, visibleIds).map((child, index) => {
     const count = members(child, visibleIds).length;
@@ -207,7 +209,7 @@ function gridChildren(
       count > 0 ? { width: cellWidth + extra, height: rows[row] } : { width: leaf.width + extra, height: leaf.height };
     return {
       id: child.id,
-      x: left + (index % measured.columns) * (cellWidth + extra + NODE_GAP) + (count > 0 ? 0 : (cellWidth - leaf.width) / 2),
+      x: left + (index % measured.columns) * (cellWidth + extra + MEMBER_GAP) + (count > 0 ? 0 : (cellWidth - leaf.width) / 2),
       y: tops[row],
       ...placed,
       children: gridChildren(child, placed, leaf, visibleIds, cache, Math.min(childColumns, count))
@@ -306,7 +308,7 @@ function graphNode(
         'elk.nodeSize.minimum': orientation === 'topToBottom' ? `(0, ${titleWidth(resource, cache)})` : `(${titleWidth(resource, cache)}, 0)`,
         'elk.padding': `[top=${GROUP_PADDING.top},left=${GROUP_PADDING.left},bottom=${GROUP_PADDING.bottom},right=${GROUP_PADDING.right}]`,
         'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYER_GAP),
-        'elk.spacing.nodeNode': String(NODE_GAP)
+        'elk.spacing.nodeNode': String(MEMBER_GAP)
       }
     };
   }
@@ -447,12 +449,14 @@ function fill(node: ElkNode, top: number, height: number, padding: Span, nested 
     : 0;
   const extra = nested ? Math.max(0, finite(node.width) - padding.left - padding.right - span) / grouped.length : 0;
 
+  const gapBetween = nested ? MEMBER_GAP : NODE_GAP;
+
   grouped.forEach((column, columnIndex) => {
     const left = Math.min(...column.map((child) => finite(child.x))) + extra * columnIndex;
     const width = Math.max(...column.map((child) => finite(child.width))) + extra;
     const ordered = [...column].sort((a, b) => finite(a.y) - finite(b.y));
     const count = ordered.length;
-    const equalHeight = (height - NODE_GAP * (count - 1)) / count;
+    const equalHeight = (height - gapBetween * (count - 1)) / count;
     const allLeaves = ordered.every((child) => !isContainer(child));
     const tallest = Math.max(...ordered.map((child) => finite(child.height)));
     const heights = count === 1
@@ -461,7 +465,7 @@ function fill(node: ElkNode, top: number, height: number, padding: Span, nested 
         ? ordered.map(() => equalHeight)
         : ordered.map((child) => finite(child.height));
     const spare = height - heights.reduce((sum, value) => sum + value, 0);
-    const gap = count > 1 && spare >= 0 ? spare / (count - 1) : NODE_GAP;
+    const gap = count > 1 && spare >= 0 ? spare / (count - 1) : gapBetween;
 
     let y = top;
     ordered.forEach((child, index) => {
@@ -537,15 +541,20 @@ export async function layoutWithEngine(
   );
   const nodes = flattenNodes(laidOutGraph, diagram, visible);
   const byId = new Map(nodes.map((node) => [node.id, node]));
-  const edges = descriptors.flatMap((descriptor): PlacedEdge[] => {
+  const placed = descriptors.flatMap((descriptor) => {
     const from = byId.get(descriptor.fromId);
     const to = byId.get(descriptor.toId);
-    if (!from || !to) {
-      return [];
-    }
-
-    return [{ ...descriptor, points: curve(from, to, perspective.orientation) }];
+    return from && to ? [{ descriptor, from, to }] : [];
   });
+  const paths = curves(
+    placed.map(({ descriptor, from, to }) => ({
+      id: descriptor.id,
+      from: { id: from.id, box: from },
+      to: { id: to.id, box: to }
+    })),
+    perspective.orientation
+  );
+  const edges = placed.map(({ descriptor }, index): PlacedEdge => ({ ...descriptor, points: paths[index] }));
   const width = Math.max(1, finite(laidOutGraph.width), ...nodes.map((node) => node.x + node.width));
   const height = Math.max(1, finite(laidOutGraph.height), ...nodes.map((node) => node.y + node.height));
 
