@@ -8,10 +8,12 @@
     edge: PlacedEdge;
     idPrefix?: string;
     dimmed?: boolean;
+    // Fading out: the relation is no longer part of the layout.
+    leaving?: boolean;
     onHover: (id: string | null) => void;
   };
 
-  let { edge, idPrefix, dimmed = false, onHover }: Props = $props();
+  let { edge, idPrefix, dimmed = false, leaving = false, onHover }: Props = $props();
   const instanceId = $props.id();
 
   function encodeId(value: string): string {
@@ -29,7 +31,7 @@
 
   const tween = Tween.of(() => edge.points, motion);
   const points = $derived(tween.current);
-  const dimOpacity = Tween.of(() => (dimmed ? 0.3 : 1), motion);
+  const dimOpacity = Tween.of(() => (leaving ? 0 : dimmed ? 0.3 : 1), motion);
   const opacity = $derived(dimOpacity.current);
   const pathData = $derived(curvePath(points));
   // Text on a right-to-left path reads upside down, so label a reversed copy instead.
@@ -49,7 +51,7 @@
   );
 </script>
 
-<g class="relation" opacity={opacity} transition:fade={motion}>
+<g class="relation" opacity={opacity} pointer-events={leaving ? 'none' : undefined} transition:fade={motion}>
   <defs>
     <marker
       id={startMarkerId}

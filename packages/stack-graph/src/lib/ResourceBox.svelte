@@ -9,6 +9,8 @@
     placed: PlacedNode;
     focused?: boolean;
     dimmed?: boolean;
+    // Fading out: the resource is no longer part of the layout.
+    leaving?: boolean;
     layer?: 'all' | 'background' | 'foreground';
     onSelect: (id: string) => void;
     onHover: (id: string | null) => void;
@@ -20,6 +22,7 @@
     placed,
     focused = false,
     dimmed = false,
+    leaving = false,
     layer = 'all',
     onSelect,
     onHover,
@@ -45,7 +48,7 @@
     motion
   );
   const box = $derived(tween.current);
-  const dimOpacity = Tween.of(() => (dimmed ? 0.3 : 1), motion);
+  const dimOpacity = Tween.of(() => (leaving ? 0 : dimmed ? 0.3 : 1), motion);
   const opacity = $derived(dimOpacity.current);
   const hasGroupChild = $derived(placed.node.children.some((child) => child.children.length > 0));
   const primaryX = $derived(placed.node.style === 'plural' ? box.x + 4 : box.x);
@@ -87,8 +90,9 @@
   opacity={opacity}
   data-treatment={treatment}
   role="button"
-  tabindex={layer === 'background' ? undefined : 0}
-  aria-hidden={layer === 'background' ? true : undefined}
+  tabindex={layer === 'background' || leaving ? undefined : 0}
+  aria-hidden={layer === 'background' || leaving ? true : undefined}
+  pointer-events={leaving ? 'none' : undefined}
   aria-label={placed.node.name}
   aria-pressed={layer === 'background' ? undefined : focused}
   onclick={select}

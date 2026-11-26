@@ -1,5 +1,6 @@
 import { Tween } from 'svelte/motion';
 import { layout } from './default-engine';
+import { withLeaving } from './leaving';
 import type { LaidOut, OrderHint } from './layout';
 import { motion } from './motion';
 import type { Diagram as DiagramModel, Problem } from './model';
@@ -46,6 +47,7 @@ export class DiagramState {
   viewBox: Tween<ViewBox>;
 
   #requestToken = 0;
+  #leavingTimer: ReturnType<typeof setTimeout> | undefined;
   #previousPerspectiveId: string | undefined;
   #previousModel: DiagramModel | undefined;
   // The first layout jumps into place; every later one animates from what is on screen.
@@ -135,7 +137,7 @@ export class DiagramState {
           if (token !== this.#requestToken) {
             return;
           }
-          this.laidOut = result;
+          this.#showWithLeaving(result);
           if (!focused) {
             this.#unfocusedWidth = result.width + 48;
             this.#unfocusedOrder = new Map(result.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
@@ -153,6 +155,21 @@ export class DiagramState {
         }
       );
     });
+  }
+
+  // Resources that dropped out fade where they were, carried along by their group, and are
+  // removed once faded.
+  #showWithLeaving(result: LaidOut): void {
+    clearTimeout(this.#leavingTimer);
+    const shown = withLeaving(this.laidOut, result);
+    this.laidOut = shown;
+    if (shown !== result) {
+      this.#leavingTimer = setTimeout(() => {
+        if (this.laidOut === shown) {
+          this.laidOut = result;
+        }
+      }, motion.duration);
+    }
   }
 
   // Focusing a container is not supported yet: clicking or hovering one neither focuses nor dims.

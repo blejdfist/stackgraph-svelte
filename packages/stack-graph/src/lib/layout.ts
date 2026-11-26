@@ -13,6 +13,8 @@ export interface PlacedNode {
   y: number;
   width: number;
   height: number;
+  // Set while a node that is no longer part of the layout fades out.
+  leaving?: boolean;
 }
 
 export interface PlacedEdge {
@@ -21,6 +23,7 @@ export interface PlacedEdge {
   fromId: string;
   toId: string;
   points: Point[];
+  leaving?: boolean;
 }
 
 export interface LaidOut {

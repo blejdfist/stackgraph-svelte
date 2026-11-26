@@ -159,6 +159,7 @@
           <ResourceBox
             {placed}
             layer="background"
+            leaving={placed.leaving}
             dimmed={diagramState.hoveredIds !== undefined && !diagramState.hoveredIds.has(placed.id)}
             onSelect={diagramState.selectResource}
             onHover={diagramState.hoverResource}
@@ -170,6 +171,7 @@
         {#each diagramState.laidOut.edges as edge (edge.id)}
           <Relation
             {edge}
+            leaving={edge.leaving}
             idPrefix={instanceId}
             onHover={diagramState.hoverRelation}
             dimmed={diagramState.hoveredIds !== undefined &&
@@ -182,6 +184,7 @@
           <ResourceBox
             {placed}
             layer="foreground"
+            leaving={placed.leaving}
             focused={focusedId === placed.id}
             dimmed={diagramState.hoveredIds !== undefined && !diagramState.hoveredIds.has(placed.id)}
             onSelect={diagramState.selectResource}
