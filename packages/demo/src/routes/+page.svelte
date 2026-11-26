@@ -56,6 +56,10 @@
       {/if}
     </div>
 
+    {#if focusedId}
+      <button type="button" class="btn btn-sm" onclick={() => graph.goBack()}>← Back</button>
+    {/if}
+
     {#if diagram.perspectives.length > 1}
       <select bind:value={perspectiveId} class="select w-auto" aria-label="Perspective">
         {#each diagram.perspectives as perspective (perspective.id)}
@@ -66,11 +70,6 @@
   </header>
 
   <main class="flex-1 space-y-4 p-6">
-    {#if focusedId}
-      <button type="button" class="btn btn-sm" onclick={() => graph.goBack()}>
-        ← Back
-      </button>
-    {/if}
     <details class="rounded-box bg-base-100 p-3 text-xs shadow-sm">
       <summary class="cursor-pointer font-semibold">Legend</summary>
       <dl class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 sm:grid-cols-4">
