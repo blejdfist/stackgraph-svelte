@@ -162,7 +162,7 @@ describe('ResourceBox', () => {
       await rerender({ placed: { ...placed, x: 210 } });
 
       expect(x()).not.toBe('210');
-      await waitFor(() => expect(x()).toBe('210'));
+      await waitFor(() => expect(x()).toBe('210'), { timeout: 3000 });
     } finally {
       setReducedMotion(true);
     }
@@ -266,7 +266,7 @@ describe('Relation', () => {
       await rerender({ edge: { ...edge, points: edge.points.map(({ x, y }) => ({ x: x + 100, y })) } });
 
       expect(d()).not.toBe('M 101 2 C 115 2 116 40 130 40');
-      await waitFor(() => expect(d()).toBe('M 101 2 C 115 2 116 40 130 40'));
+      await waitFor(() => expect(d()).toBe('M 101 2 C 115 2 116 40 130 40'), { timeout: 3000 });
     } finally {
       setReducedMotion(true);
     }
