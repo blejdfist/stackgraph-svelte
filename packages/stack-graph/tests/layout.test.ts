@@ -577,7 +577,13 @@ describe('stretch', () => {
 
     expect(find(result, 'G1')).toMatchObject({ x: 0, y: 0, width: 200, height: 100 });
     expect(find(result, 'G2')).toMatchObject({ x: 0, y: 300, width: 200, height: 100 });
-    expect(find(result, 'd')).toMatchObject({ y: 28, width: 140, height: 52 });
+    expect(find(result, 'd')).toMatchObject({ y: 28, width: 160, height: 52 });
+  });
+
+  it('widens members to fill a container that is wider than they need', () => {
+    const result = stretch(root([box('G', 0, 0, 300, 100, [box('c', 20, 28, 140, 52)])]), 'leftToRight');
+
+    expect(find(result, 'c')).toMatchObject({ x: 20, width: 260 });
   });
 
   it('re-runs nested containers against their stretched size', () => {

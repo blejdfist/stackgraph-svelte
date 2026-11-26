@@ -180,7 +180,7 @@ function grid(
 }
 
 // Place the cells inside the grid's final box: containers grow to the cell so sibling boxes
-// line up, leaves keep the shared leaf size, and spare width is split evenly on both sides.
+// line up, and leaves keep the shared leaf size unless the box is wider than its cells.
 function gridChildren(
   resource: ResourceNode,
   box: Size,
@@ -194,17 +194,20 @@ function gridChildren(
     return [];
   }
   const { cellWidth, rows, contentWidth, childColumns } = measured;
-  const left = GROUP_PADDING.left + Math.max(0, box.width - contentWidth) / 2;
+  // Width beyond the cells (a long title widens the group) is shared out so cells still fill the box.
+  const extra = Math.max(0, box.width - contentWidth) / measured.columns;
+  const left = GROUP_PADDING.left;
   const tops = rows.map((_, row) =>
     GROUP_PADDING.top + rows.slice(0, row).reduce((sum, height) => sum + height + NODE_GAP, 0)
   );
   return members(resource, visibleIds).map((child, index) => {
     const count = members(child, visibleIds).length;
     const row = Math.floor(index / measured.columns);
-    const placed = count > 0 ? { width: cellWidth, height: rows[row] } : leaf;
+    const placed =
+      count > 0 ? { width: cellWidth + extra, height: rows[row] } : { width: leaf.width + extra, height: leaf.height };
     return {
       id: child.id,
-      x: left + (index % measured.columns) * (cellWidth + NODE_GAP) + (cellWidth - placed.width) / 2,
+      x: left + (index % measured.columns) * (cellWidth + extra + NODE_GAP) + (count > 0 ? 0 : (cellWidth - leaf.width) / 2),
       y: tops[row],
       ...placed,
       children: gridChildren(child, placed, leaf, visibleIds, cache, Math.min(childColumns, count))
@@ -395,7 +398,7 @@ function flattenNodes(
   return nodes;
 }
 
-type Span = { top: number; bottom: number };
+type Span = { top: number; bottom: number; left: number; right: number };
 
 function swapAxes(graph: ElkNode): ElkNode {
   return {
@@ -432,13 +435,21 @@ function columns(children: ElkNode[]): ElkNode[][] {
 
 // Every column spans [top, top + height]: a lone member fills it, all-leaf columns split it
 // equally, and other columns keep their heights with the spare space spread between them.
-function fill(node: ElkNode, top: number, height: number, padding: Span): ElkNode {
+// A nested container wider than its columns (e.g. because of a long title) shares the spare
+// width out among them, so its members still fill it.
+function fill(node: ElkNode, top: number, height: number, padding: Span, nested = false): ElkNode {
   const children = node.children ?? [];
   const resized = new Map<string, ElkNode>();
+  const grouped = columns(children);
+  const extents = children.map((child) => [finite(child.x), finite(child.x) + finite(child.width)]);
+  const span = extents.length > 0
+    ? Math.max(...extents.map(([, end]) => end)) - Math.min(...extents.map(([start]) => start))
+    : 0;
+  const extra = nested ? Math.max(0, finite(node.width) - padding.left - padding.right - span) / grouped.length : 0;
 
-  for (const column of columns(children)) {
-    const left = Math.min(...column.map((child) => finite(child.x)));
-    const width = Math.max(...column.map((child) => finite(child.width)));
+  grouped.forEach((column, columnIndex) => {
+    const left = Math.min(...column.map((child) => finite(child.x))) + extra * columnIndex;
+    const width = Math.max(...column.map((child) => finite(child.width))) + extra;
     const ordered = [...column].sort((a, b) => finite(a.y) - finite(b.y));
     const count = ordered.length;
     const equalHeight = (height - NODE_GAP * (count - 1)) / count;
@@ -458,12 +469,12 @@ function fill(node: ElkNode, top: number, height: number, padding: Span): ElkNod
       resized.set(
         child.id,
         isContainer(placed)
-          ? fill(placed, padding.top, heights[index] - padding.top - padding.bottom, padding)
+          ? fill(placed, padding.top, heights[index] - padding.top - padding.bottom, padding, true)
           : placed
       );
       y += heights[index] + gap;
     });
-  }
+  });
 
   return { ...node, children: children.map((child) => resized.get(child.id)!) };
 }
@@ -472,8 +483,8 @@ function fill(node: ElkNode, top: number, height: number, padding: Span): ElkNod
 export function stretch(graph: ElkNode, orientation: Orientation): ElkNode {
   const flipped = orientation === 'topToBottom';
   const padding = flipped
-    ? { top: GROUP_PADDING.left, bottom: GROUP_PADDING.right }
-    : { top: GROUP_PADDING.top, bottom: GROUP_PADDING.bottom };
+    ? { top: GROUP_PADDING.left, bottom: GROUP_PADDING.right, left: GROUP_PADDING.top, right: GROUP_PADDING.bottom }
+    : { top: GROUP_PADDING.top, bottom: GROUP_PADDING.bottom, left: GROUP_PADDING.left, right: GROUP_PADDING.right };
   const input = flipped ? swapAxes(graph) : graph;
   const children = input.children ?? [];
   if (children.length === 0) {
