@@ -128,8 +128,8 @@ describe('ResourceBox', () => {
       onHover: vi.fn()
     });
 
-    expect(container.querySelector('.resource-name')?.getAttribute('y')).toBe('116');
-    expect(container.querySelector('.resource-subtitle')?.getAttribute('y')).toBe('134');
+    expect(container.querySelector('.resource-name')?.getAttribute('y')).toBe('96');
+    expect(container.querySelector('.resource-subtitle')?.getAttribute('y')).toBe('114');
   });
 
   it.each<[string, ResourceNode[], string]>([
@@ -150,19 +150,19 @@ describe('ResourceBox', () => {
 
     await rerender({ placed: { ...placed, x: 210 } });
 
-    expect(container.querySelector('.resource-box')?.getAttribute('x')).toBe('210');
+    expect(container.querySelector('.resource-box')?.parentElement?.getAttribute('transform')).toBe('translate(210 20)');
   });
 
   it('tweens to a new position when motion is allowed', async () => {
     setReducedMotion(false);
     try {
       const { container, rerender } = render(ResourceBox, { placed, onSelect: vi.fn(), onHover: vi.fn() });
-      const x = () => container.querySelector('.resource-box')?.getAttribute('x');
+      const x = () => container.querySelector('.resource-box')?.parentElement?.getAttribute('transform');
 
       await rerender({ placed: { ...placed, x: 210 } });
 
-      expect(x()).not.toBe('210');
-      await waitFor(() => expect(x()).toBe('210'), { timeout: 3000 });
+      expect(x()).not.toBe('translate(210 20)');
+      await waitFor(() => expect(x()).toBe('translate(210 20)'), { timeout: 3000 });
     } finally {
       setReducedMotion(true);
     }

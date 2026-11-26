@@ -51,8 +51,10 @@
   const dimOpacity = Tween.of(() => (leaving ? 0 : dimmed ? 0.3 : 1), motion);
   const opacity = $derived(dimOpacity.current);
   const hasGroupChild = $derived(placed.node.children.some((child) => child.children.length > 0));
-  const primaryX = $derived(placed.node.style === 'plural' ? box.x + 4 : box.x);
-  const primaryY = $derived(placed.node.style === 'plural' ? box.y + 4 : box.y);
+  // Everything below is laid out relative to the box origin, which a single group transform
+  // moves, so a position tween costs one DOM write per frame instead of one per child.
+  const primaryX = $derived(placed.node.style === 'plural' ? 4 : 0);
+  const primaryY = $derived(placed.node.style === 'plural' ? 4 : 0);
   const middleY = $derived(primaryY + box.height / 2);
   const fill = $derived(
     layer === 'foreground' || treatment === 'outline' || treatment === 'group'
@@ -103,11 +105,12 @@
   onblur={() => onHover(null)}
   transition:fade={motion}
 >
+  <g transform={`translate(${box.x} ${box.y})`}>
   {#if placed.node.style === 'plural'}
     <rect
       class="resource-back"
-      x={box.x}
-      y={box.y}
+      x="0"
+      y="0"
       width={box.width}
       height={box.height}
       fill={layer === 'foreground' ? 'none' : placed.node.backgroundColor}
@@ -199,4 +202,5 @@
       {/if}
     {/if}
   {/if}
+  </g>
 </g>
