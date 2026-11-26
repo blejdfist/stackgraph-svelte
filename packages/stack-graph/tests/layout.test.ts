@@ -270,6 +270,29 @@ perspectives:
     expect(result.edges.map((edge) => [edge.fromId, edge.toId])).toContainEqual(['Via', 'D']);
   });
 
+  it('keeps sibling order when focusing, given the unfocused layout as a hint', async () => {
+    const { diagram } = parse(readFileSync(new URL('aws-serverless.yaml', import.meta.url), 'utf8'));
+    const perspective = diagram.perspectives[0];
+    const engine = elkTestEngine();
+    const clients = ['Frontend Web App', 'Mobile App', 'Other App'].map(
+      (name) => [...diagram.byId.values()].find((r) => r.name === name)!.id
+    );
+    const order = (result: Awaited<ReturnType<typeof layoutWithEngine>>) =>
+      clients
+        .map((id) => result.nodes.find((n) => n.id === id)!)
+        .sort((a, b) => a.y - b.y || a.x - b.x)
+        .map((n) => n.id);
+
+    const full = await layoutWithEngine(engine, diagram, perspective.id);
+    const hint = new Map(full.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
+    const focus = [...diagram.byId.values()].find((r) => r.name === 'Export Report')!.id;
+    const visible = reachable(perspective, focus, diagram);
+
+    const focused = await layoutWithEngine(engine, diagram, perspective.id, visible, hint);
+
+    expect(order(focused)).toEqual(order(full));
+  });
+
   it('keeps an edge id when other edges are filtered out', async () => {
     const resources = ['A', 'B', 'C'].map((id) => node({ id, sourceId: id, path: id, name: id }));
     const d = diagram(resources, [relation('r', ['A'], ['B', 'C'])]);

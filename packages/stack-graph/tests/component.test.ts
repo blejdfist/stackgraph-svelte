@@ -465,7 +465,7 @@ perspectives:
       expect(queryByRole('heading', { name: 'B' })).toBeNull();
       expect(container.querySelector('.dimmed')).toBeNull();
       expect(layoutMock).toHaveBeenLastCalledWith(
-        expect.anything(), 'primary', undefined
+        expect.anything(), 'primary', undefined, undefined
       );
     });
 
@@ -510,7 +510,7 @@ perspectives:
 
     await fireEvent.click(button);
 
-    expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
+    expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']), expect.any(Map));
   });
 
   it('does not start a background drag when pressing down on a resource', async () => {
@@ -524,7 +524,7 @@ perspectives:
     expect(svg.getAttribute('class')).not.toContain('cursor-grabbing');
 
     await fireEvent.click(button);
-    expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
+    expect(layoutMock).toHaveBeenCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']), expect.any(Map));
   });
 
   it('restores the full graph when clicking the background', async () => {
@@ -535,14 +535,15 @@ perspectives:
       expect(layoutMock).toHaveBeenLastCalledWith(
         integrationDiagram,
         'primary',
-        new Set(['App', 'B'])
+        new Set(['App', 'B']),
+        expect.any(Map)
       );
     });
     layoutMock.mockClear();
 
     await fireEvent.click(container.querySelector('svg')!);
     await waitFor(() => {
-      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B', 'C', 'D']));
+      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B', 'C', 'D']), undefined);
     });
   });
 
@@ -556,12 +557,12 @@ perspectives:
 
     await fireEvent.click(container.querySelector('svg')!);
     await waitFor(() => {
-      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']));
+      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B']), expect.any(Map));
     });
 
     await fireEvent.click(container.querySelector('svg')!);
     await waitFor(() => {
-      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B', 'C', 'D']));
+      expect(layoutMock).toHaveBeenLastCalledWith(integrationDiagram, 'primary', new Set(['App', 'B', 'C', 'D']), undefined);
     });
   });
 

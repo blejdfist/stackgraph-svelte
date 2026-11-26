@@ -1,6 +1,6 @@
 import { Tween } from 'svelte/motion';
 import { layout } from './default-engine';
-import type { LaidOut } from './layout';
+import type { LaidOut, OrderHint } from './layout';
 import { motion } from './motion';
 import type { Diagram as DiagramModel, Problem } from './model';
 import { parse } from './parse';
@@ -52,6 +52,8 @@ export class DiagramState {
   #hasLayout = false;
   // ViewBox width of the unfocused perspective, so focusing never changes the text size.
   #unfocusedWidth = 0;
+  // Sibling order of the unfocused layout, so focusing keeps resources where they were.
+  #unfocusedOrder: OrderHint | undefined;
 
   parsed = $derived.by(() => (this.#io.suppliedDiagram() ? null : parse(this.#io.yaml() ?? '')));
   model = $derived.by(() => this.#io.suppliedDiagram() ?? this.parsed?.diagram ?? emptyDiagram());
@@ -127,7 +129,8 @@ export class DiagramState {
         return;
       }
 
-      void Promise.resolve().then(() => layout(currentModel, perspective.id, visible)).then(
+      const orderHint = focused ? this.#unfocusedOrder : undefined;
+      void Promise.resolve().then(() => layout(currentModel, perspective.id, visible, orderHint)).then(
         (result) => {
           if (token !== this.#requestToken) {
             return;
@@ -135,6 +138,7 @@ export class DiagramState {
           this.laidOut = result;
           if (!focused) {
             this.#unfocusedWidth = result.width + 48;
+            this.#unfocusedOrder = new Map(result.nodes.map((n) => [n.id, { x: n.x, y: n.y }]));
           }
           void this.viewBox.set(viewBoxFor(result, this.#unfocusedWidth), this.#hasLayout ? undefined : { duration: 0 });
           this.#hasLayout = true;

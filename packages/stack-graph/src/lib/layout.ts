@@ -202,6 +202,59 @@ function placeGrids(graph: ElkNode, diagram: Diagram, visibleIds: Set<string>, c
   return { ...graph, children: graph.children?.map((child) => placeGrids(child, diagram, visibleIds, cache)) };
 }
 
+// Where each resource sat in an earlier layout.
+export type OrderHint = ReadonlyMap<string, Point>;
+
+// ELK reorders siblings to minimise crossings, so a filtered subgraph would otherwise shuffle
+// them (and arrows would cross while animating from the old layout). Siblings that share a
+// layer (a row for topToBottom, a column for leftToRight) are put back in their hinted order,
+// reusing the same slots and gaps; their descendants move with them.
+function reorder(children: ElkNode[], hint: OrderHint, orientation: Orientation): ElkNode[] {
+  const layerAxis = orientation === 'topToBottom' ? 'y' : 'x';
+  const laneAxis = layerAxis === 'y' ? 'x' : 'y';
+  const size = (child: ElkNode, axis: 'x' | 'y') => finite(axis === 'x' ? child.width : child.height);
+  const start = (child: ElkNode, axis: 'x' | 'y') => finite(child[axis]);
+
+  const lanes: ElkNode[][] = [];
+  let laneEnd = -Infinity;
+  for (const child of [...children].sort((a, b) => start(a, layerAxis) - start(b, layerAxis))) {
+    if (lanes.length > 0 && start(child, layerAxis) < laneEnd) {
+      lanes[lanes.length - 1].push(child);
+      laneEnd = Math.max(laneEnd, start(child, layerAxis) + size(child, layerAxis));
+    } else {
+      lanes.push([child]);
+      laneEnd = start(child, layerAxis) + size(child, layerAxis);
+    }
+  }
+
+  const moved = new Map<ElkNode, ElkNode>();
+  for (const lane of lanes) {
+    const spots = lane.map((child) => hint.get(child.id));
+    if (lane.length < 2 || spots.some((spot) => spot === undefined)) {
+      continue;
+    }
+    const current = [...lane].sort((a, b) => start(a, laneAxis) - start(b, laneAxis));
+    const wanted = [...lane].sort((a, b) => hint.get(a.id)![laneAxis] - hint.get(b.id)![laneAxis]);
+    let cursor = start(current[0], laneAxis);
+    wanted.forEach((child, index) => {
+      moved.set(child, { ...child, [laneAxis]: cursor });
+      const next = current[index + 1];
+      cursor += size(child, laneAxis) + (next ? start(next, laneAxis) - start(current[index], laneAxis) - size(current[index], laneAxis) : 0);
+    });
+  }
+  return children.map((child) => moved.get(child) ?? child);
+}
+
+function applyOrder(node: ElkNode, hint: OrderHint, orientation: Orientation): ElkNode {
+  if (!node.children) {
+    return node;
+  }
+  return {
+    ...node,
+    children: reorder(node.children.map((child) => applyOrder(child, hint, orientation)), hint, orientation)
+  };
+}
+
 function graphNode(resource: ResourceNode, visibleIds: Set<string>, cache: GridCache): ElkNode | undefined {
   if (!shown(resource, visibleIds)) {
     return undefined;
@@ -244,6 +297,7 @@ function relationEdges(
   allIds: Set<string>
 ): { descriptors: EdgeDescriptor[]; graphEdges: ElkExtendedEdge[] } {
   const descriptors: EdgeDescriptor[] = [];
+  const seen = new Map<string, number>();
 
   for (const relation of relations) {
     for (const fromId of relation.fromIds) {
@@ -254,6 +308,10 @@ function relationEdges(
         }
 
         for (let index = 0; index < route.length - 1; index += 1) {
+          // Stable across filtering (focus), so surviving edges keep their element and animate.
+          const base = `${relation.id}:${route[index]}>${route[index + 1]}:${index}`;
+          const copies = seen.get(base) ?? 0;
+          seen.set(base, copies + 1);
           descriptors.push({
             id: copies === 0 ? base : `${base}#${copies}`,
             relation,
@@ -297,7 +355,6 @@ function flattenNodes(
     if (node && visibleIds.has(child.id)) {
       nodes.push({
         id: child.id,
-  const seen = new Map<string, number>();
         node,
         x,
         y,
@@ -308,10 +365,6 @@ function flattenNodes(
     flattenNodes(child, diagram, visibleIds, { x, y }, nodes);
   }
   return nodes;
-          // Stable across filtering (focus), so surviving edges keep their element and animate.
-          const base = `${relation.id}:${route[index]}>${route[index + 1]}:${index}`;
-          const copies = seen.get(base) ?? 0;
-          seen.set(base, copies + 1);
 }
 
 type Span = { top: number; bottom: number };
@@ -409,7 +462,8 @@ export async function layoutWithEngine(
   engine: LayoutEngine,
   diagram: Diagram,
   perspectiveId: string,
-  visibleIds?: Set<string>
+  visibleIds?: Set<string>,
+  orderHint?: OrderHint
 ): Promise<LaidOut> {
   const perspective = diagram.perspectives.find(({ id }) => id === perspectiveId);
   if (!perspective) {
@@ -434,8 +488,9 @@ export async function layoutWithEngine(
       .filter((node): node is ElkNode => node !== undefined),
     edges: graphEdges
   };
+  const elkResult = await engine.layout(graph);
   const laidOutGraph = placeGrids(
-    stretch(await engine.layout(graph), perspective.orientation),
+    stretch(orderHint ? applyOrder(elkResult, orderHint, perspective.orientation) : elkResult, perspective.orientation),
     diagram,
     visible,
     gridCache
