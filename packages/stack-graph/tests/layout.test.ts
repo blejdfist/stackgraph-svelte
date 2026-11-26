@@ -370,6 +370,16 @@ perspectives:
 
     expect(result.edges).toHaveLength(3);
   });
+
+  it('keeps a container wide enough for its title when focus hides most children', async () => {
+    const { diagram } = parse(readFileSync(new URL('aws-serverless.yaml', import.meta.url), 'utf8'));
+    const lambdas = diagram.byId.get('Lambda Functions') ?? [...diagram.byId.values()].find((n) => n.name === 'Lambda Functions')!;
+    const result = await layoutWithEngine(
+      elkTestEngine(), diagram, diagram.perspectives[0].id, new Set([lambdas.id, 'AddAdmin'])
+    );
+    const box = result.nodes.find((n) => n.id === lambdas.id)!;
+    expect(box.width).toBeGreaterThanOrEqual(16 + lambdas.name.length * 8 + 6 + lambdas.subtitle!.length * 7);
+  });
 });
 
 describe('layout', () => {

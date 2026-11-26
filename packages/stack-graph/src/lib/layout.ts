@@ -58,6 +58,20 @@ function leafSize(resource: ResourceNode): { width: number; height: number } {
   };
 }
 
+// Measures the rendered header text of a container (name plus subtitle) in pixels; `small` is
+// the text-xs variant used by containers that hold other groups.
+export type TitleMeasure = (resource: ResourceNode, small: boolean) => number;
+
+// Fallback when no browser is available to measure real text.
+const estimateTitle: TitleMeasure = (resource) =>
+  resource.name.length * 8 + (resource.subtitle ? 6 + resource.subtitle.length * 7 : 0);
+
+// Width of a container's header: icon, text and margins.
+function titleWidth(resource: ResourceNode, cache: GridCache): number {
+  const small = resource.children.some((child) => child.children.length > 0);
+  return Math.ceil(16 + (resource.icon ? 18 : 0) + cache.measure(resource, small));
+}
+
 function resourceIds(resources: ResourceNode[]): Set<string> {
   const ids = new Set<string>();
   const walk = (resource: ResourceNode): void => {
@@ -108,13 +122,17 @@ function gridLeafSize(resource: ResourceNode): Size {
   };
 }
 
-type Grid = { columns: number; cellWidth: number; rows: number[]; size: Size; childColumns: number };
+type Grid = { columns: number; cellWidth: number; rows: number[]; size: Size; contentWidth: number; childColumns: number };
 
 // Grid measurements only depend on (resource, columns) within one layout call, but graphNode
 // and placeGrids each walk every grid independently; this cache lets the second pass (and
 // repeated ancestor lookups within either pass) reuse the first pass's work instead of
 // re-measuring the same subtree.
-type GridCache = Map<string, Grid | undefined>;
+type GridCache = Map<string, Grid | undefined> & { measure: TitleMeasure };
+
+function newGridCache(measure: TitleMeasure): GridCache {
+  return Object.assign(new Map<string, Grid | undefined>(), { measure });
+}
 
 // Measure a grid: equal-width cells, rows as tall as their tallest member, and the column count whose
 // box comes closest to GRID_ASPECT unless the parent fixes it. Nested containers share the
@@ -154,7 +172,9 @@ function grid(
   const chosen = columns ?? Array.from({ length: inner.length }, (_, index) => index + 1)
     .reduce((best, count) => (score(count) < score(best) ? count : best));
   const rows = rowHeights(heights, chosen);
-  const result = { columns: chosen, cellWidth, rows, size: gridBox(chosen, cellWidth, rows), childColumns };
+  const content = gridBox(chosen, cellWidth, rows);
+  const size = { ...content, width: Math.max(content.width, titleWidth(resource, cache)) };
+  const result = { columns: chosen, cellWidth, rows, size, contentWidth: content.width, childColumns };
   cache.set(key, result);
   return result;
 }
@@ -173,8 +193,8 @@ function gridChildren(
   if (!measured) {
     return [];
   }
-  const { cellWidth, rows, size, childColumns } = measured;
-  const left = GROUP_PADDING.left + Math.max(0, box.width - size.width) / 2;
+  const { cellWidth, rows, contentWidth, childColumns } = measured;
+  const left = GROUP_PADDING.left + Math.max(0, box.width - contentWidth) / 2;
   const tops = rows.map((_, row) =>
     GROUP_PADDING.top + rows.slice(0, row).reduce((sum, height) => sum + height + NODE_GAP, 0)
   );
@@ -255,7 +275,12 @@ function applyOrder(node: ElkNode, hint: OrderHint, orientation: Orientation): E
   };
 }
 
-function graphNode(resource: ResourceNode, visibleIds: Set<string>, cache: GridCache): ElkNode | undefined {
+function graphNode(
+  resource: ResourceNode,
+  visibleIds: Set<string>,
+  cache: GridCache,
+  orientation: Orientation
+): ElkNode | undefined {
   if (!shown(resource, visibleIds)) {
     return undefined;
   }
@@ -270,9 +295,12 @@ function graphNode(resource: ResourceNode, visibleIds: Set<string>, cache: GridC
     return {
       id: resource.id,
       children: resource.children
-        .map((child) => graphNode(child, visibleIds, cache))
+        .map((child) => graphNode(child, visibleIds, cache, orientation))
         .filter((child): child is ElkNode => child !== undefined),
       layoutOptions: {
+        'elk.nodeSize.constraints': 'MINIMUM_SIZE',
+        // For topToBottom ELK measures the minimum in its pre-rotation axes, so width is the second value.
+        'elk.nodeSize.minimum': orientation === 'topToBottom' ? `(0, ${titleWidth(resource, cache)})` : `(${titleWidth(resource, cache)}, 0)`,
         'elk.padding': `[top=${GROUP_PADDING.top},left=${GROUP_PADDING.left},bottom=${GROUP_PADDING.bottom},right=${GROUP_PADDING.right}]`,
         'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYER_GAP),
         'elk.spacing.nodeNode': String(NODE_GAP)
@@ -463,7 +491,8 @@ export async function layoutWithEngine(
   diagram: Diagram,
   perspectiveId: string,
   visibleIds?: Set<string>,
-  orderHint?: OrderHint
+  orderHint?: OrderHint,
+  measureTitle: TitleMeasure = estimateTitle
 ): Promise<LaidOut> {
   const perspective = diagram.perspectives.find(({ id }) => id === perspectiveId);
   if (!perspective) {
@@ -473,7 +502,7 @@ export async function layoutWithEngine(
   const allIds = resourceIds(diagram.resources);
   const visible = visibleIds ?? allIds;
   const { descriptors, graphEdges } = relationEdges(diagram, perspective.relations, visible, allIds);
-  const gridCache: GridCache = new Map();
+  const gridCache = newGridCache(measureTitle);
   const graph: ElkNode = {
     id: 'root',
     layoutOptions: {
@@ -484,7 +513,7 @@ export async function layoutWithEngine(
       'elk.layered.spacing.nodeNodeBetweenLayers': String(LAYER_GAP)
     },
     children: diagram.resources
-      .map((resource) => graphNode(resource, visible, gridCache))
+      .map((resource) => graphNode(resource, visible, gridCache, perspective.orientation))
       .filter((node): node is ElkNode => node !== undefined),
     edges: graphEdges
   };
