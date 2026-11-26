@@ -270,6 +270,29 @@ perspectives:
     expect(result.edges.map((edge) => [edge.fromId, edge.toId])).toContainEqual(['Via', 'D']);
   });
 
+  it('keeps an edge id when other edges are filtered out', async () => {
+    const resources = ['A', 'B', 'C'].map((id) => node({ id, sourceId: id, path: id, name: id }));
+    const d = diagram(resources, [relation('r', ['A'], ['B', 'C'])]);
+
+    const all = await layoutWithEngine(fakeEngine().engine, d, 'main');
+    const focused = await layoutWithEngine(fakeEngine().engine, d, 'main', new Set(['A', 'C']));
+
+    const ids = (result: typeof all) => result.edges.filter((e) => e.toId === 'C').map((e) => e.id);
+    expect(ids(focused)).toEqual(ids(all));
+  });
+
+  it('keeps edge ids unique when a relation repeats an endpoint pair', async () => {
+    const resources = ['A', 'B'].map((id) => node({ id, sourceId: id, path: id, name: id }));
+
+    const result = await layoutWithEngine(
+      fakeEngine().engine,
+      diagram(resources, [relation('r', ['A', 'A'], ['B'])]),
+      'main'
+    );
+
+    expect(new Set(result.edges.map((e) => e.id)).size).toBe(result.edges.length);
+  });
+
   it('filters hidden nodes and relations while retaining a focused isolated node', async () => {
     const a = node({ id: 'A', sourceId: 'A', path: 'A', name: 'A' });
     const b = node({ id: 'B', sourceId: 'B', path: 'B', name: 'B' });

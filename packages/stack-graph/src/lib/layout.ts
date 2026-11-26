@@ -255,7 +255,7 @@ function relationEdges(
 
         for (let index = 0; index < route.length - 1; index += 1) {
           descriptors.push({
-            id: `${relation.id}:${descriptors.length}`,
+            id: copies === 0 ? base : `${base}#${copies}`,
             relation,
             fromId: route[index],
             toId: route[index + 1]
@@ -297,6 +297,7 @@ function flattenNodes(
     if (node && visibleIds.has(child.id)) {
       nodes.push({
         id: child.id,
+  const seen = new Map<string, number>();
         node,
         x,
         y,
@@ -307,6 +308,10 @@ function flattenNodes(
     flattenNodes(child, diagram, visibleIds, { x, y }, nodes);
   }
   return nodes;
+          // Stable across filtering (focus), so surviving edges keep their element and animate.
+          const base = `${relation.id}:${route[index]}>${route[index + 1]}:${index}`;
+          const copies = seen.get(base) ?? 0;
+          seen.set(base, copies + 1);
 }
 
 type Span = { top: number; bottom: number };
